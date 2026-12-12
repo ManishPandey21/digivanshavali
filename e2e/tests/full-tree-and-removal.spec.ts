@@ -318,3 +318,99 @@ test("Delete person: admins only, deliberate, survives a failed request, and is 
   await page.goto(`/t/${treeId}/admin/restore`);
   await expect(page.getByText("No removed people")).toBeVisible();
 });
+
+test("the chart joins husband and wife with a ring and shows the marriage year, née and Son / Daughter (ADR-0037)", async ({ page, context, baseURL }) => {
+  const { treeId } = await registerWithTree(context, baseURL!, "Sharma Family Tree");
+  const person = async (given: string, sex: string, extra: Record<string, unknown> = {}) =>
+    (await createPerson(context, baseURL!, treeId, given, "Sharma", { profile_status: "deceased", sex_at_birth: sex, ...extra })).id;
+  const ids: Ids = {
+    Suresh: await person("Suresh", "male"),
+    Kamala: await person("Kamala", "female"),
+    Hari: await createPerson(context, baseURL!, treeId, "Hari", "Mishra", { profile_status: "deceased", sex_at_birth: "male" }).then((p) => p.id),
+    Ramesh: await person("Ramesh", "male"),
+    Sunita: await person("Sunita", "female", {
+      names: [
+        { given_name: "Sunita", surname: "Sharma", type: "married", is_preferred: true },
+        { given_name: "Sunita", surname: "Mishra", type: "birth" },
+      ],
+    }),
+    Anaya: await person("Anaya", "female"),
+  };
+  const link = (a: string, b: string, type: string, extra: Record<string, unknown> = {}) =>
+    api(context, "POST", `/trees/${treeId}/relationships`, { person_a_id: ids[a], person_b_id: ids[b], type, ...extra }, baseURL);
+  await link("Suresh", "Kamala", "spouse");
+  await link("Ramesh", "Sunita", "spouse", { start_date: { precision: "year_only", year: 1992 } });
+  for (const p of ["Suresh", "Kamala"]) await link(p, "Ramesh", "biological_parent");
+  await link("Hari", "Sunita", "biological_parent");
+  for (const p of ["Ramesh", "Sunita"]) await link(p, "Anaya", "biological_parent");
+
+  await page.goto(`/t/${treeId}/tree/${ids.Ramesh}?dir=connected`);
+  await expect(status(page)).toHaveAttribute("data-status", "complete");
+  const sharma = (name: string) => chart(page).getByRole("button", { name: new RegExp(`^${name} Sharma,`) });
+  await expect(sharma("Sunita")).toHaveAccessibleName(/Female.*née Mishra.*married in 1992/);
+  await expect(sharma("Ramesh")).toHaveAccessibleName(/Male.*married in 1992/);
+  await expect(chart(page).locator("[data-married]")).toHaveText(["m. 1992"]);
+  await expect(chart(page).locator("[data-nee]")).toHaveText(["née Mishra"]);
+  await expect(chart(page).locator("[data-ring]")).toHaveCount(2);
+  // Sunita hangs from her own father's line, Ramesh from his parents' ring: never one line per parent
+  await expect(chart(page).locator("[data-unit]")).toHaveCount(3);
+  await expect(chart(page).locator("[data-role]")).toHaveCount(3);
+  expect((await chart(page).locator("[data-role]").allTextContents()).sort()).toEqual(["Daughter", "Daughter", "Son"]);
+  // husband on the left of his wife
+  const x = async (name: string) => (await sharma(name).boundingBox())!.x;
+  expect(await x("Ramesh")).toBeLessThan(await x("Sunita"));
+  await shot(page, "B6-chart-couples-nee-marriage-year");
+
+  // the focused views show the year as well
+  await page.goto(`/t/${treeId}/tree/${ids.Anaya}?dir=ancestors`);
+  await expect(sharma("Ramesh")).toHaveAccessibleName(/married in 1992/);
+  await expect(chart(page).locator("[data-married]")).toContainText(["m. 1992"]);
+  await page.goto(`/t/${treeId}/tree/${ids.Suresh}?dir=descendants`);
+  await expect(chart(page).locator("[data-married]")).toContainText(["m. 1992"]);
+  await shot(page, "B7-descendants-marriage-year");
+});
+
+test("the User Family Tree puts the husband's parents on the left and the wife's on the right (ADR-0037)", async ({ page, context, baseURL }) => {
+  const { treeId } = await registerWithTree(context, baseURL!, "Pandey Family Tree");
+  const year = (y: number) => ({ birth: { date: { precision: "year_only", year: y } } });
+  const person = async (given: string, surname: string, sex: string, born: number) =>
+    (await createPerson(context, baseURL!, treeId, given, surname, { profile_status: "deceased", sex_at_birth: sex, ...year(born) })).id;
+  // the wife's parents are older than the husband's, so ordering by age alone would put them first
+  const ids: Ids = {
+    Singhasan: await person("Singhasan", "Pandey", "male", 1880),
+    Bacha: await person("Bacha", "Choubey", "female", 1898),
+    Garjan: await person("Garjan", "Choubey", "male", 1899),
+    Baleshwar: await person("Baleshwar", "Pandey", "male", 1905),
+    Parichha: await person("Parichha", "Mishra", "female", 1910),
+    Lalmunni: await person("Lalmunni", "Chaubey", "female", 1930),
+    Duryodhan: await person("Duryodhan", "Pandey", "male", 1932),
+    Manish: await person("Manish", "Pandey", "male", 1960),
+    Hemlata: await person("Hemlata", "Pandey", "female", 1962),
+    Saanvi: await person("Saanvi", "Pandey", "female", 1990),
+  };
+  const link = (a: string, b: string, type: string) =>
+    api(context, "POST", `/trees/${treeId}/relationships`, { person_a_id: ids[a], person_b_id: ids[b], type }, baseURL);
+  // each marriage recorded wife first: the chart must still stand the husband on the left
+  for (const [w, h] of [["Bacha", "Garjan"], ["Parichha", "Baleshwar"], ["Lalmunni", "Duryodhan"], ["Hemlata", "Manish"]]) await link(w, h, "spouse");
+  await link("Singhasan", "Baleshwar", "biological_parent");
+  for (const p of ["Bacha", "Garjan"]) await link(p, "Lalmunni", "biological_parent");
+  for (const p of ["Parichha", "Baleshwar"]) await link(p, "Duryodhan", "biological_parent");
+  for (const p of ["Lalmunni", "Duryodhan"]) await link(p, "Manish", "biological_parent");
+  for (const p of ["Hemlata", "Manish"]) await link(p, "Saanvi", "biological_parent");
+
+  await page.goto(`/t/${treeId}/tree/${ids.Manish}?dir=family`);
+  const card = (given: string) => chart(page).getByRole("button", { name: new RegExp(`^${given} `) });
+  await expect(card("Saanvi")).toBeVisible();
+  await expect(chart(page).locator("[data-ring]")).toHaveCount(4);
+  const x = async (given: string) => (await card(given).boundingBox())!.x;
+  // husband left of wife in every couple
+  for (const [h, w] of [["Garjan", "Bacha"], ["Baleshwar", "Parichha"], ["Duryodhan", "Lalmunni"], ["Manish", "Hemlata"]]) {
+    expect(await x(h)).toBeLessThan(await x(w));
+  }
+  // the father's parents on the left, the mother's parents on the right
+  expect(await x("Parichha")).toBeLessThan(await x("Garjan"));
+  expect(await x("Duryodhan")).toBeLessThan(await x("Lalmunni"));
+  // each child hangs from their parents' ring: one line set per couple
+  await expect(chart(page).locator("[data-unit]")).toHaveCount(5);
+  await shot(page, "B8-user-family-tree-sides");
+});
