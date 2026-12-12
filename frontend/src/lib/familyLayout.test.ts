@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FamilyGraphEdge, FamilyGraphLink, FamilyGraphNode } from "../api/types";
 import { layoutFamily } from "./familyLayout";
-import { NODE_H, NODE_W, ROW_H, neighbour } from "./treeLayout";
+import { COUPLE_GAP, NODE_H, NODE_W, ROW_H, neighbour } from "./treeLayout";
 
 const node = (id: string, generation: number, component = 0, hidden = false): FamilyGraphNode => ({
   id,
@@ -62,6 +62,50 @@ function overlaps(layout: ReturnType<typeof layoutFamily>) {
 }
 
 describe("complete family layout", () => {
+  it("orders a path of unions so every feasible partner pair is adjacent", () => {
+    const data = { nodes: ["A", "B", "C", "D"].map((id) => node(id, 0)), edges: [], links: [union("A", "B"), union("A", "C"), union("B", "D")] };
+    const l = layoutFamily(data);
+    for (const u of data.links) expect(Math.abs(l.nodes.get(u.a)!.x - l.nodes.get(u.b)!.x)).toBe(NODE_W + COUPLE_GAP);
+    const reordered = layoutFamily({ ...data, nodes: [...data.nodes].reverse(), links: [...data.links].reverse() });
+    for (const id of ["A", "B", "C", "D"]) expect(reordered.nodes.get(id)).toEqual(l.nodes.get(id));
+  });
+
+  it("reduces the avoidable crossing between a shared child and a half sibling", () => {
+    const l = layoutFamily({ nodes: [node("P", 0), node("Q", 0), node("A", 1), node("B", 1)], edges: [parent("P", "A"), parent("P", "B"), parent("Q", "A")], links: [] });
+    expect((l.nodes.get("P")!.x - l.nodes.get("Q")!.x) * (l.nodes.get("B")!.x - l.nodes.get("A")!.x)).toBeGreaterThan(0);
+  });
+
+  it("does not insert a sibling with unrecorded parents between recorded children", () => {
+    const l = layoutFamily({ nodes: [node("P", 0), ...["A", "B", "C"].map((id) => node(id, 1))], edges: [parent("P", "A"), parent("P", "C")], links: [{ a: "A", b: "B", kind: "sibling", type: "sibling" }] });
+    const row = [...l.nodes.values()].filter((n) => n.y === ROW_H).sort((a, b) => a.x - b.x).map((n) => n.node.id);
+    expect(Math.abs(row.indexOf("A") - row.indexOf("C"))).toBe(1);
+    expect(l.edges).toHaveLength(2);
+  });
+
+  it("weights geometric neighbours once while retaining distinct typed parent facts", () => {
+    const data = { nodes: [node("A", 0), node("B", 0), node("C", 1), node("D", 1)], edges: [parent("A", "C"), parent("B", "C"), parent("A", "D")], links: [union("A", "B")] };
+    const base = layoutFamily(data);
+    const extra = layoutFamily({ ...data, edges: [...data.edges, { ...parent("A", "C"), type: "adoptive_parent" }] });
+    for (const n of data.nodes) expect(extra.nodes.get(n.id)).toEqual(base.nodes.get(n.id));
+    expect(extra.edges).toHaveLength(4);
+  });
+
+  it("navigates actual occupied rows even when shelves or generation gaps break the row lattice", () => {
+    const l = layoutFamily({ nodes: [node("A", 0), node("B", 2)], edges: [parent("A", "B")], links: [] });
+    expect(neighbour(l, "A", "ArrowDown")).toBe("B");
+    expect(neighbour(l, "B", "ArrowUp")).toBe("A");
+  });
+
+  it("packs small components beside a tall family without joining or overlapping their padded boxes", () => {
+    const nodes = Array.from({ length: 8 }, (_, i) => node(`G${i}`, i));
+    const edges = nodes.slice(1).map((n, i) => parent(nodes[i].id, n.id));
+    const l = layoutFamily({ nodes: [...nodes, node("Other", 0, 1), node("Loner", 0, 2)], edges, links: [] });
+    expect(l.height).toBe(7 * ROW_H + NODE_H);
+    expect(l.groups![1].x).toBeGreaterThan(l.groups![0].x + l.groups![0].width);
+    for (const a of l.groups!) for (const b of l.groups!) if (a !== b) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+    expect(l.edges).toEqual(edges);
+  });
+
   it("places every returned person exactly once, with nobody overlapping", () => {
     const l = layoutFamily(family);
     expect(l.nodes.size).toBe(family.nodes.length);
@@ -79,7 +123,7 @@ describe("complete family layout", () => {
       ["Son", "Bahu"],
     ]) {
       expect(at(a).y).toBe(at(b).y);
-      expect(Math.abs(at(a).x - at(b).x)).toBeLessThanOrEqual(NODE_W + 24);
+      expect(Math.abs(at(a).x - at(b).x)).toBeLessThanOrEqual(NODE_W + COUPLE_GAP);
     }
     expect(at("Sita").y).toBe(at("Ramesh").y);
     expect(l.couples).toHaveLength(4);
@@ -165,5 +209,49 @@ describe("complete family layout", () => {
       xs.sort((a, b) => a - b);
       for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(NODE_W);
     }
+  });
+
+  it("puts the husband on the left of his wife, whichever of them is the family's own child", () => {
+    const sexed = (id: string, generation: number, sex: "male" | "female"): FamilyGraphNode => ({
+      ...node(id, generation),
+      person: { id, display_name: id, profile_status: "living", sex_at_birth: sex },
+    });
+    const l = layoutFamily({
+      nodes: [sexed("Father", 0, "male"), sexed("Mother", 0, "female"), sexed("Daughter", 1, "female"), sexed("Husband", 1, "male")],
+      edges: [parent("Father", "Daughter"), parent("Mother", "Daughter")],
+      links: [union("Mother", "Father"), union("Daughter", "Husband")],
+      rootId: "Daughter",
+    });
+    const x = (id: string) => l.nodes.get(id)!.x;
+    expect(x("Father")).toBeLessThan(x("Mother"));
+    expect(x("Husband")).toBeLessThan(x("Daughter"));
+    expect(x("Daughter") - x("Husband")).toBe(NODE_W + COUPLE_GAP);
+  });
+
+  it("places a child married into another family in the graph beside the in-laws", () => {
+    const sexed = (id: string, generation: number, sex: "male" | "female", birth: number): FamilyGraphNode => ({
+      ...node(id, generation),
+      person: { id, display_name: id, profile_status: "living", sex_at_birth: sex, birth_year: birth },
+    });
+    // Ramesh is the eldest, but he married Sunita, whose parents are in the family too
+    const l = layoutFamily({
+      nodes: [
+        sexed("Suresh", 0, "male", 1938), sexed("Kamala", 0, "female", 1942),
+        sexed("Hari", 0, "male", 1940), sexed("Savitri", 0, "female", 1945),
+        sexed("Ramesh", 1, "male", 1964), sexed("Mahesh", 1, "male", 1967), sexed("Sunita", 1, "female", 1968), sexed("Vijay", 1, "male", 1971),
+      ],
+      edges: [
+        parent("Suresh", "Ramesh"), parent("Kamala", "Ramesh"), parent("Suresh", "Mahesh"), parent("Kamala", "Mahesh"),
+        parent("Hari", "Sunita"), parent("Savitri", "Sunita"), parent("Hari", "Vijay"), parent("Savitri", "Vijay"),
+      ],
+      links: [union("Suresh", "Kamala"), union("Hari", "Savitri"), union("Ramesh", "Sunita")],
+      rootId: "Ramesh",
+    });
+    const x = (id: string) => l.nodes.get(id)!.x;
+    expect(x("Mahesh")).toBeLessThan(x("Ramesh"));
+    expect(x("Ramesh")).toBeLessThan(x("Sunita"));
+    expect(x("Sunita")).toBeLessThan(x("Vijay"));
+    expect(x("Suresh")).toBeLessThan(x("Hari"));
+    expect(overlaps(l)).toBe(false);
   });
 });

@@ -232,10 +232,9 @@ def _generations(comp: _Component) -> dict[uuid.UUID, int]:
     """One row number per person so that partners and recorded siblings share a row and every child
     is below their parents, however the family was reached.
 
-    Partners and explicit siblings are merged into a group; groups are layered by longest path over
-    the parent links and then pulled down towards their children, so an in-law's parents sit one row
-    above the in-law rather than at the top of the chart. A contradictory record (a marriage across
-    generations) cannot loop: the link that would close a cycle is ignored for layering only.
+    Parent direction is hard; partner/sibling row equality is accepted only where contracting it
+    preserves the parent DAG (ADR-0038). Incompatible unions remain ordinary recorded links and
+    are rendered across rows. No parent edge is silently ignored to make the layering finish.
     """
     parent: dict[uuid.UUID, uuid.UUID] = {p: p for p in comp.order}
 
@@ -245,35 +244,54 @@ def _generations(comp: _Component) -> dict[uuid.UUID, int]:
             x = parent[x]
         return x
 
+    down: dict[uuid.UUID, set[uuid.UUID]] = {p: set() for p in comp.order}
+    up: dict[uuid.UUID, set[uuid.UUID]] = {p: set() for p in comp.order}
     for r in comp.rels:
+        if r.lineal:
+            down[r.a].add(r.b)
+            up[r.b].add(r.a)
+
+    def reaches(a: uuid.UUID, b: uuid.UUID) -> bool:
+        pending = [a]
+        seen: set[uuid.UUID] = set()
+        while pending:
+            cur = pending.pop()
+            if cur == b:
+                return True
+            if cur not in seen:
+                seen.add(cur)
+                pending.extend(down[cur] - seen)
+        return False
+
+    for r in sorted(comp.rels, key=lambda r: (str(r.a), str(r.b), r.type.value)):
         if r.type in UNION_TYPES or r.type == RelationshipType.SIBLING:
             ra, rb = find(r.a), find(r.b)
             if ra != rb:
+                if reaches(ra, rb) or reaches(rb, ra):
+                    continue  # preserve the recorded link, not an impossible same-row constraint
                 lo, hi = sorted((ra, rb), key=str)
                 parent[hi] = lo
+                incoming, outgoing = up[lo] | up[hi], down[lo] | down[hi]
+                for p in incoming:
+                    down[p].discard(hi)
+                    down[p].add(lo)
+                for c in outgoing:
+                    up[c].discard(hi)
+                    up[c].add(lo)
+                up[lo], down[lo] = incoming, outgoing
+                del up[hi], down[hi]
     groups = sorted({find(p) for p in comp.order}, key=str)
-    down: dict[uuid.UUID, set[uuid.UUID]] = {g: set() for g in groups}
-    up: dict[uuid.UUID, set[uuid.UUID]] = {g: set() for g in groups}
-    for r in comp.rels:
-        if r.lineal:
-            ga, gb = find(r.a), find(r.b)
-            if ga != gb:
-                down[ga].add(gb)
-                up[gb].add(ga)
     indeg = {g: len(up[g]) for g in groups}
     ready = deque(g for g in groups if indeg[g] == 0)
     topo: list[uuid.UUID] = []
     done: set[uuid.UUID] = set()
-    ignored: set[tuple[uuid.UUID, uuid.UUID]] = set()
     remaining = set(groups)
     while remaining:
-        if not ready:  # a cycle between groups: release its least constrained member
-            g = min(remaining, key=lambda x: (indeg[x], str(x)))
-            for p in up[g]:
-                if p not in done:
-                    ignored.add((p, g))
-            indeg[g] = 0
-            ready.append(g)
+        if not ready:
+            raise Unprocessable(
+                "Conflicting parent relationships form an ancestry cycle. Review those relationships.",
+                code="relationship_cycle",
+            )
         g = ready.popleft()
         if g in done:
             continue
@@ -281,16 +299,16 @@ def _generations(comp: _Component) -> dict[uuid.UUID, int]:
         remaining.discard(g)
         topo.append(g)
         for c in sorted(down[g], key=str):
-            if c in done or (g, c) in ignored:
+            if c in done:
                 continue
             indeg[c] -= 1
             if indeg[c] == 0:
                 ready.append(c)
     layer: dict[uuid.UUID, int] = {}
     for g in topo:
-        layer[g] = max((layer[p] + 1 for p in up[g] if (p, g) not in ignored and p in layer), default=0)
+        layer[g] = max((layer[p] + 1 for p in up[g]), default=0)
     for g in reversed(topo):
-        kids = [layer[c] for c in down[g] if (g, c) not in ignored]
+        kids = [layer[c] for c in down[g]]
         if kids:
             layer[g] = max(layer[g], min(kids) - 1)
     base = layer[find(comp.order[0])]
@@ -468,6 +486,51 @@ def _decode_cursor(cursor: str, scope: str, root_id: uuid.UUID | None) -> tuple[
     return offset, rev
 
 
+def _marriage_years(
+    ctx: TreeContext, plan: _Plan, start: int, end: int, named: dict[uuid.UUID, Subject]
+) -> dict[tuple[uuid.UUID, uuid.UUID, RelationshipType], int]:
+    """ADR-0038: the recorded start year of each union on this page that may be shown.
+
+    Only between two people this response names (never a placeholder), and on a public view only
+    when neither partner is protected (living): a marriage year dates a living person's life.
+    """
+    pairs: set[tuple[uuid.UUID, uuid.UUID, RelationshipType]] = set()
+    for last, ia, ib, rtype, _lineage in plan.rels[start:]:
+        if last >= end:
+            break
+        if rtype not in UNION_TYPES or not (plan.full[ia] and plan.full[ib]):
+            continue
+        a, b = plan.seq[ia][1], plan.seq[ib][1]
+        sa, sb = named.get(a), named.get(b)
+        if sa is None or sb is None or (ctx.public and (sa.is_protected or sb.is_protected)):
+            continue
+        pairs.add((a, b, rtype))
+    if not pairs:
+        return {}
+    people = sorted({p for a, b, _t in pairs for p in (a, b)})
+    out: dict[tuple[uuid.UUID, uuid.UUID, RelationshipType], int] = {}
+    for batch in _chunks(people):
+        rows = ctx.db.execute(
+            select(
+                Relationship.person_a_id, Relationship.person_b_id, Relationship.type, Relationship.start_date
+            ).where(
+                Relationship.tree_id == ctx.tree_id,
+                Relationship.type.in_(list(UNION_TYPES)),
+                Relationship.evidence_status.notin_(list(_EXCLUDED_EVIDENCE)),
+                Relationship.person_a_id.in_(batch),
+                Relationship.start_date.is_not(None),
+            )
+        ).all()
+        for a, b, rtype, date in rows:
+            year = (date or {}).get("year")
+            if not isinstance(year, int):
+                continue
+            for key in ((a, b, RelationshipType(rtype)), (b, a, RelationshipType(rtype))):
+                if key in pairs:
+                    out[key] = year
+    return out
+
+
 def family_graph(
     ctx: TreeContext,
     scope: Scope,
@@ -511,9 +574,9 @@ def family_graph(
                 break
             named.update(p.seq[i][1] for i in (ia, ib) if p.full[i])
         visible = lookup.visible_subjects(ctx, named)
-        return {pid: s for pid, s in visible.items() if pid in on_page}, len(visible) == len(named)
+        return visible, len(visible) == len(named)
 
-    subjects, in_step = authorise(plan)
+    named_subjects, in_step = authorise(plan)
     if not in_step:
         if offset:
             _cached_plan(ctx, scope, root_id, rev, fresh=True)  # the restart finds a correct plan
@@ -523,11 +586,13 @@ def family_graph(
         plan = _cached_plan(ctx, scope, root_id, rev, fresh=True)
         total = len(plan.seq)
         end = min(total, offset + limit)
-        subjects, in_step = authorise(plan)
+        named_subjects, in_step = authorise(plan)
         if not in_step:  # changed again under us: let the client start over rather than guess
             raise Conflict(
                 "The family tree changed while it was loading. Load it again.", code="graph_changed"
             )
+    on_page = {plan.seq[i][1] for i in range(offset, end) if plan.full[i]}
+    subjects = {pid: s for pid, s in named_subjects.items() if pid in on_page}
     summaries = Serializer(ctx).summaries(subjects)
 
     def node_id(i: int) -> str:
@@ -548,6 +613,7 @@ def family_graph(
     edges: list[FamilyGraphEdge] = []
     links: list[FamilyGraphLink] = []
     start = bisect.bisect_left(plan.rels, offset, key=lambda t: t[0])
+    years = _marriage_years(ctx, plan, start, end, named_subjects)
     for last, ia, ib, rtype, lineage in plan.rels[start:]:
         if last >= end:
             break  # each edge travels with the later of its two people: exactly once
@@ -562,7 +628,8 @@ def family_graph(
                 if rtype == RelationshipType.SIBLING
                 else "other"
             )
-            links.append(FamilyGraphLink(a=a, b=b, kind=kind, type=rtype))
+            year = years.get((plan.seq[ia][1], plan.seq[ib][1], rtype)) if kind == "union" else None
+            links.append(FamilyGraphLink(a=a, b=b, kind=kind, type=rtype, start_year=year))
     complete = end >= total
     return FamilyGraphOut(
         scope=scope,
