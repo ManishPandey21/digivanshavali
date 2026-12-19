@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import type { FamilyGraphNode, GraphOut } from "../../api/types";
 import { layoutFamily } from "../../lib/familyLayout";
 import { jsonResponse, renderWithProviders } from "../../test/utils";
@@ -129,5 +129,34 @@ describe("the family chart's connectors (ADR-0037)", () => {
     expect(bar.getAttribute("data-hops")).toBe("1");
     expect(bar.getAttribute("d")).toMatch(/H386 A6,6 0 0 1 398,94 H692$/);
     expect(container.querySelector('[data-unit="B"] [data-bar]')!.hasAttribute("data-hops")).toBe(false);
+  });
+});
+
+describe("the family control on a card (ADR-0039)", () => {
+  it("draws only where offered, toggles on click and with F, and names the key", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ error: { code: "unauthenticated", message: "", details: null } }, 401)));
+    const toggle = vi.fn();
+    const control = (n: { id: string }) => (n.id === "Sunita" ? "show" : n.id === "Ramesh" ? "hide" : null);
+    const { container } = renderWithProviders(
+      <TreeChart
+        layout={layout}
+        viewKey="k"
+        onOpen={() => {}}
+        collapsed={new Set()}
+        onToggleCollapse={() => {}}
+        familyControl={control}
+        onFamilyToggle={toggle}
+      />,
+    );
+    const marks = [...container.querySelectorAll("[data-family]")].map((g) => g.getAttribute("data-family"));
+    expect(marks.sort()).toEqual(["hide", "show"]);
+    fireEvent.click(container.querySelector('[data-family="show"]')!);
+    expect(toggle).toHaveBeenLastCalledWith("Sunita");
+    const card = screen.getByRole("button", { name: /^Ramesh.*press F/i });
+    fireEvent.keyDown(card, { key: "f" });
+    expect(toggle).toHaveBeenLastCalledWith("Ramesh");
+    // no control, no key: F on a card without a branch does nothing
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Aarav/ }), { key: "f" });
+    expect(toggle).toHaveBeenCalledTimes(2);
   });
 });

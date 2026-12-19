@@ -43,3 +43,4 @@ into 0003, 0009 and 0010.
 | 0036 | [Optional, self-declared social classification with suggestion lists](0036-optional-social-classification.md) | Accepted (amends ADR-0018 §2) |
 | 0037 | [Family chart shows couples, son/daughter and each spouse's own family line](0037-family-chart-couples-and-family-lines.md) | Accepted |
 | 0038 | [India Post details, post-office coordinates and pinpointing a place on a street map](0038-post-office-coordinates-and-map-pinpointing.md) | Accepted (amends ADR-0019 §1, ADR-0015, ADR-0017) |
+| 0039 | [Re-centring the fan chart from the fan, and expanding the family tree branch by branch](0039-fan-recentring-and-expandable-family-tree.md) | Accepted |
