@@ -697,7 +697,8 @@ for each increment.
    - `UserOut.platform_capabilities`.
    - The no-tree-access tests and the import-boundary test.
    - The ADR-0006 note, the threat entry and the privacy-model section.
-2. **Read-only console.** Lists (with authority), terms and term detail; the not-found page and
+2. **Read-only console.** (Built January 2027 inside the system administration area, without authority and history; see
+   ADR-0057, step 4.) Lists (with authority), terms and term detail; the not-found page and
    step-up prompt; the 390 px card layout. Adapted from PR #35's console pages.
 3. **Loader, history and database restrictions.**
    - The master-data migration (Consequences) and the version backfill.

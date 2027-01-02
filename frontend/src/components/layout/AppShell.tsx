@@ -68,7 +68,7 @@ export function AccountMenu() {
           <Link to="/" className={row} onClick={() => setOpen(false)}>
             <TreePine className="size-5" aria-hidden /> {t("shell.myTrees")}
           </Link>
-          {me.data.platform_capabilities?.includes("system.read") && (
+          {!!me.data.platform_capabilities?.length && (
             <Link to="/admin" className={row} onClick={() => setOpen(false)}>
               <Database className="size-5" aria-hidden /> {t("sysadmin.area")}
             </Link>

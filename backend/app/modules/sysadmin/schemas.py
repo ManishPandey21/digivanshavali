@@ -183,3 +183,38 @@ class ReachOut(ApiModel):
     days_per_person: float | None
     families: FamilyUseOut
     families_counted_on: dt.date | None
+
+
+class ListOut(ApiModel):
+    """One suggestion list: public reference data, nothing of a family."""
+
+    key: str
+    description: str
+    version: int
+    source: str | None
+    licence: str | None
+    allows_custom: bool
+    reviewed: int
+    draft: int  # suggested to families as well
+    retired: int
+    updated_at: dt.datetime
+
+
+class ListsOut(ApiModel):
+    # False when the whole service is switched off: no list is suggested to anyone
+    suggestions_on: bool
+    items: list[ListOut]
+
+
+class ListTermOut(ApiModel):
+    code: str
+    labels: dict[str, str]
+    aliases: list[str]
+    parent: str | None  # the code of the term it is linked to in another list
+    source_url: str | None
+    status: Literal["draft", "reviewed", "retired"]
+
+
+class ListDetailOut(ListOut):
+    suggestions_on: bool
+    terms: list[ListTermOut]
