@@ -86,15 +86,32 @@ test("a system administrator sees structure and counts, masked accounts, and no 
   await expect(page.getByText(email)).toHaveCount(0);
   expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations.map((v) => v.id)).toEqual([]);
 
+  // is anything wrong, and is each part working: in words, with nobody's name
+  await page.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Is anything wrong?" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Totals" }).getByRole("row", { name: /^Families/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Reach" }).getByRole("row", { name: /^New accounts.*[1-9]/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: "How families use it" })).toBeVisible();
+  await expect(page.getByText(/Not measured, so not included:.*Backups/)).toBeVisible();
+  expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations.map((v) => v.id)).toEqual([]);
+  await page.getByRole("link", { name: "See System health" }).click();
+  const parts = page.getByRole("table", { name: "System health" });
+  await expect(parts.getByRole("row", { name: /^Website and database/ })).toContainText("Working");
+  await expect(parts.getByRole("row", { name: /^Email/ })).toContainText("Working"); // the sign-up sent one
+  await expect(parts.getByRole("row", { name: /^Backups/ })).toContainText("Not measured");
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByText(email)).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations.map((v) => v.id)).toEqual([]);
+
   // a reference table can be searched; on a phone nothing scrolls sideways
   await page.goto("/admin/data/geo_unit?tab=rows");
   await expect(page.getByRole("searchbox", { name: "Search these rows" })).toBeVisible();
-  for (const url of ["/admin/data", "/admin/data/app_user", "/admin/data/app_user?tab=rows", "/admin/data/geo_unit?tab=rows", "/admin/activity"]) {
+  for (const url of ["/admin/data", "/admin/data/app_user", "/admin/data/app_user?tab=rows", "/admin/data/geo_unit?tab=rows", "/admin/activity", "/admin/overview", "/admin/health"]) {
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto(url);
     await expect(page.getByRole("table").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   }
-  await page.getByRole("button", { name: /Activity$/ }).click();
+  await page.getByRole("button", { name: /System health$/ }).click();
   await expect(page.getByRole("link", { name: "Back to my families" })).toBeVisible();
 });

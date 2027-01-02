@@ -4855,7 +4855,7 @@
         "title": "Anonymous visitor count",
         "points": {
           "what": "We may show how many different browsers visited in the last 30 days. This is switched off unless we turn it on, and is shown on the home page only while it is on.",
-          "how": "When it is on, your browser gets a random code in the vsh_impact_visitor cookie. It contains nothing about you and is never linked to your account. Only a scrambled form of it is added to a daily count that cannot list or return individual visitors. Those counts are deleted after 35 days.",
+          "how": "When it is on, your browser gets a random code in the vsh_impact_visitor cookie. It contains nothing about you and is never linked to your account. Only a scrambled form of it is added to a daily count that cannot list or return individual visitors. Those counts are deleted after 35 days; only a running total of browsers remains.",
           "signals": "If your browser sends Global Privacy Control or Do Not Track, you are not counted and get no cookie. You can also delete the cookie at any time.",
           "estimate": "The number is an estimate of browsers, not people: different devices, private windows and cleared cookies count separately."
         }
@@ -6848,7 +6848,8 @@
       "user_phone": "Phone numbers used to sign in",
       "user_session": "Signed-in devices",
       "vocabulary": "Suggestion lists",
-      "vocabulary_term": "Entries in suggestion lists"
+      "vocabulary_term": "Entries in suggestion lists",
+      "platform_usage_count": "Daily sums of how families use the app"
     },
     "accounts": {
       "title": "Accounts",
@@ -6923,6 +6924,146 @@
       }
     },
     "helpOne": "To help one person, <l>find their account</l> by their full email address.",
-    "openActivity": "Open Activity"
+    "openActivity": "Open Activity",
+    "health": {
+      "title": "System health",
+      "checked": "Checked at {{time}}. Problems come first.",
+      "again": "Check again",
+      "head": {
+        "part": "Part",
+        "state": "State",
+        "last": "Last success",
+        "waiting": "Waiting",
+        "failed": "Failed in 24 hours"
+      },
+      "parts": {
+        "web": "Website and database",
+        "jobs": "Background jobs",
+        "films": "Films and pictures",
+        "email": "Email",
+        "sms": "SMS",
+        "whatsapp": "WhatsApp",
+        "files": "Imports and exports",
+        "storage": "Document storage",
+        "backups": "Backups"
+      },
+      "states": {
+        "problem": "Problem",
+        "attention": "Needs a look",
+        "ok": "Working",
+        "not_measured": "Not measured",
+        "off": "Not switched on"
+      },
+      "issue": {
+        "unreachable": "The queue of jobs does not answer. New work cannot start.",
+        "no_worker": "No worker is running, so nothing that waits will be done.",
+        "failing": "The last attempt failed. Failed in 24 hours: {{n}}.",
+        "waiting": "The oldest has been waiting since {{time}}.",
+        "some_failed": "Working now. Failed in 24 hours: {{n}}."
+      },
+      "none": "None yet",
+      "unknown": "Not known",
+      "backupNote": "“Not measured” means the app has nothing to go by; it does not mean that all is well. Backups are made on the server, which raises its own alarm when one fails.",
+      "why": "{{part}}: why it failed",
+      "whyHead": {
+        "reason": "Reason",
+        "count": "How many",
+        "todo": "What to do"
+      },
+      "private": "Each failed attempt counts, also when a later attempt worked. No names, addresses, files or families are shown here.",
+      "task": "Task: {{name}}",
+      "reasons": {
+        "server_error": "The app stopped with an unexpected error",
+        "job": "A background task stopped",
+        "address_refused": "The address was refused",
+        "message_refused": "The service refused the message",
+        "login_refused": "The service refused the app’s password or key",
+        "busy": "The service was too busy",
+        "unreachable": "The service could not be reached",
+        "not_queued": "It could not be handed over for sending",
+        "render_timeout": "Drawing took too long",
+        "worker_lost": "The worker stopped in the middle",
+        "queue_unavailable": "It could not be put in the queue",
+        "import_failed": "A family file could not be read",
+        "export_failed": "A download could not be made",
+        "file_failed": "A stored file could not be read or saved",
+        "other": "Another reason"
+      },
+      "todo": {
+        "server_error": "Ask the operator to read the server’s log.",
+        "job": "Ask the operator to read the server’s log.",
+        "address_refused": "Usually nothing: the address does not exist or is full.",
+        "message_refused": "If it goes on, ask the operator to check the sender’s settings with the service.",
+        "login_refused": "Nothing is sent until the operator corrects it.",
+        "busy": "Nothing yet. If it goes on, ask the operator about the limits of the service.",
+        "unreachable": "If it goes on, ask the operator to check the connection and the service.",
+        "not_queued": "Look at Background jobs first.",
+        "render_timeout": "The person can choose fewer generations or a smaller size.",
+        "worker_lost": "The person can start it again. If it goes on, ask the operator to look at the worker.",
+        "queue_unavailable": "Look at Background jobs first.",
+        "import_failed": "Ask the operator to read the server’s log.",
+        "export_failed": "Ask the operator to read the server’s log.",
+        "file_failed": "Ask the operator to check the storage at once.",
+        "other": "Ask the operator to read the server’s log."
+      },
+      "stateOf": "{{part}}: {{state}}"
+    },
+    "overview": {
+      "title": "Overview",
+      "problems": "Is anything wrong?",
+      "clear": "No problems found",
+      "clearHint": "Not measured, so not included: {{parts}}.",
+      "see": "See System health",
+      "checked": "Checked at {{time}}.",
+      "totals": "Totals",
+      "what": "What",
+      "total": "Total",
+      "tree": "Families",
+      "person": "People in families",
+      "document": "Documents and photos",
+      "render_usage": "Films and pictures asked for",
+      "note": "Deleted records are included until they are erased."
+    },
+    "reach": {
+      "title": "Reach",
+      "head": {
+        "what": "What",
+        "total": "Till date",
+        "month": "Last 30 days",
+        "week": "Last 7 days"
+      },
+      "rows": {
+        "visitors": "Visitors to the home page",
+        "new_accounts": "New accounts",
+        "active_accounts": "People who used their account",
+        "returning_accounts": "Of these, people who came back",
+        "sign_ins": "Sign-ins"
+      },
+      "hints": {
+        "visitors": "Different browsers, not people. An estimate.",
+        "new_accounts": "With a confirmed address or phone number. Accounts closed later are included.",
+        "active_accounts": "Each person counts once.",
+        "returning_accounts": "Their account was opened before this period.",
+        "sign_ins": "People stay signed in for days, so visits are more than sign-ins."
+      },
+      "notKept": "Not kept",
+      "off": "Not counted",
+      "offNote": "Visitors are not counted yet. Counting needs the lawyer’s approval of the privacy notice, and then the operator switches it on. It starts from that day.",
+      "families": "How families use it",
+      "familyHead": {
+        "what": "Average over all families",
+        "value": "Figure"
+      },
+      "familyRows": {
+        "people": "People in a family tree",
+        "members": "Members with an account",
+        "active_members": "Members who used it in 30 days",
+        "shared_percent": "Families with 2 or more members",
+        "visited_percent": "Families used in 30 days",
+        "days_per_person": "Days a person came, of the last 30"
+      },
+      "familyNote": "Averages are shown from 10 families on, so that none can be worked out. Days are shown after 30 days of counting.",
+      "percent": "{{n}}%"
+    }
   }
 }

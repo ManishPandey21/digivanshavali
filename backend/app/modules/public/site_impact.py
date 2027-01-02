@@ -10,7 +10,6 @@ capped per client address so a cookie-less script cannot inflate the estimate ch
 
 from __future__ import annotations
 
-import datetime as dt
 import hashlib
 import hmac
 import logging
@@ -25,6 +24,7 @@ from sqlalchemy import func, select
 from app.api.deps import DbDep, request_info
 from app.core.config import get_settings
 from app.core.ratelimit import get_limiter
+from app.core.visitors import TOTAL_KEY, day_keys
 from app.models import Tree
 
 router = APIRouter(prefix="/public", tags=["public"])
@@ -33,7 +33,6 @@ log = logging.getLogger(__name__)
 _COOKIE = "vsh_impact_visitor"
 _COOKIE_MAX_AGE = 90 * 86400
 _DAYS = 30
-_KEY_PREFIX = "vsh:impact:unique:"
 _KEY_TTL = 35 * 86400
 # At most this many *new* browsers are counted per client address per hour; returning
 # browsers with a valid cookie are unaffected. The limiter key expires with its window.
@@ -73,14 +72,9 @@ def _opted_out(request: Request) -> bool:
     return request.headers.get("sec-gpc") == "1" or request.headers.get("dnt") == "1"
 
 
-def _day_keys() -> list[str]:
-    today = dt.datetime.now(dt.UTC).date()
-    return [f"{_KEY_PREFIX}{(today - dt.timedelta(days=i)).isoformat()}" for i in range(_DAYS)]
-
-
 def _record_visitor(request: Request, response: Response) -> int:
     settings = get_settings()
-    keys = _day_keys()
+    keys = day_keys(_DAYS)
     r = _redis_client()
     if _opted_out(request):
         # Read-only: the aggregate is shown, but this browser is neither counted nor tagged.
@@ -98,6 +92,8 @@ def _record_visitor(request: Request, response: Response) -> int:
     pipe = r.pipeline()
     pipe.pfadd(keys[0], visitor_hash)
     pipe.expire(keys[0], _KEY_TTL)
+    if new:
+        pipe.incr(TOTAL_KEY)
     pipe.execute()
     count = int(r.pfcount(*keys))
     if new:

@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import text
 
 from app.api.router import api_router
+from app.core import events
 from app.core.config import Settings, get_settings
 from app.core.db import get_engine
 from app.core.errors import NotFound, Unauthorized, install_error_handlers
@@ -162,6 +163,8 @@ def create_app() -> FastAPI:
             if route != "unmatched" and not route.startswith(settings.api_prefix):
                 route = settings.api_prefix + route  # routes of the included api_router omit its prefix
             metrics.observe(request.method, route, status, elapsed)
+            if status == 500:  # written outside the event loop: the record may be slow to answer
+                asyncio.get_running_loop().run_in_executor(None, events.outcome, "web", "server_error")
             access_log.info(
                 "%s %s %s",
                 request.method,

@@ -131,3 +131,10 @@ real visitors reach:
   per person. The notice should say so.
 - **The session cookie is also sent** to `/api/v1/public/*`, because its path is `/`. The handler
   ignores it (decision 4). A test or review checklist item must keep it that way.
+
+## Amendment, 2 January 2027: running total and where it is read
+
+`vsh:impact:total` counts how many browsers were given the cookie and counted. It is one number, holds no digest and does not expire;
+the daily buckets still do after 35 days. System administrators see the total, 30-day and 7-day figures (ADR-0057). The public
+notice says that a running total remains. Measurement is still off and the activation conditions are unchanged; switching off also means
+deleting `vsh:impact:total` if the figure is to go.

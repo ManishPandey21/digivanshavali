@@ -67,6 +67,8 @@ def send(
         enqueue(deliver, payload, retry_intervals=RETRY_INTERVALS_S)
     except Exception as exc:
         events.record("mail_send_failed")
+        if get_settings().job_mode == "rq":  # otherwise the delivery itself ran and recorded why
+            events.outcome("email", "not_queued")
         log.error("email (%s) to=%s could not be sent: %s", kind, mask_address(to), type(exc).__name__)
 
 
@@ -121,6 +123,7 @@ def deliver(payload: dict[str, Any]) -> None:
     except Exception as exc:
         # Type only: SMTP replies can quote the message or the recipient. The job fails and is retried.
         events.record("mail_delivery_failed")
+        events.outcome("email", failure_reason(exc))
         log.warning(
             "email (%s) to=%s delivery attempt failed: %s",
             payload.get("kind"),
@@ -128,6 +131,21 @@ def deliver(payload: dict[str, Any]) -> None:
             type(exc).__name__,
         )
         raise
+    events.outcome("email")
+
+
+def failure_reason(exc: Exception) -> str:
+    """One of a few fixed names: never the server's reply, which can quote the recipient."""
+    if isinstance(exc, smtplib.SMTPAuthenticationError):
+        return "login_refused"
+    if isinstance(exc, smtplib.SMTPRecipientsRefused):
+        codes = [reply[0] for reply in exc.recipients.values()]
+        return "busy" if codes and all(400 <= c < 500 for c in codes) else "address_refused"
+    if isinstance(exc, smtplib.SMTPResponseException):
+        return "busy" if 400 <= exc.smtp_code < 500 else "message_refused"
+    if isinstance(exc, smtplib.SMTPException):  # an OSError as well, so it is asked about first
+        return "unreachable" if isinstance(exc, smtplib.SMTPServerDisconnected) else "other"
+    return "unreachable" if isinstance(exc, OSError) else "other"
 
 
 def _deliver_console(payload: dict[str, Any]) -> None:

@@ -103,6 +103,14 @@ Constraints/indexes: `INDEX ix_platform_capability_grant_user_id (user_id)`; `IN
 | `table_name` | VARCHAR(63) | no | PK |
 | `row_count` | BIGINT | no |  |
 
+### `platform_usage_count`
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `day` | DATE | no | PK |
+| `measure` | VARCHAR(40) | no | PK |
+| `amount` | BIGINT | no |  |
+
 ### `tree`
 
 | Column | Type | Null | Notes |

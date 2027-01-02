@@ -38,10 +38,12 @@ ROWS_TIMEOUT_MS = 5000
 
 
 def count_tables() -> int:
-    """Count every table once for today (the daily job). The database function does the counting."""
+    """Count every table, and how the app is used, once for today (the daily job). The database
+    functions do the counting."""
     with get_sessionmaker()() as db:
         db.execute(text("SET LOCAL statement_timeout = 0"))
         n = db.scalar(select(func.public.platform_count_tables()))
+        db.execute(select(func.public.platform_count_usage()))
         db.commit()
     return int(n or 0)
 

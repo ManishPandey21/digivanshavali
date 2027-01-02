@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, EyeOff, History, Lock, User } from "lucide-react";
-import type { TableDetail, TableItem } from "../../api/hooks/sysadmin";
+import { AlertTriangle, BookOpen, CheckCircle2, CircleHelp, EyeOff, History, Lock, PowerOff, User, XCircle } from "lucide-react";
+import type { HealthPart, TableDetail, TableItem } from "../../api/hooks/sysadmin";
 import { Button } from "../../components/ui/Button";
 import { dateLocale } from "../../lib/daysAway";
 
@@ -48,6 +48,48 @@ export function useNumbers() {
     change: (x: { change: number | null }) => (x.change === null ? t("sysadmin.unknown") : number(x.change, true)),
     day: (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { dateStyle: "medium", timeZone: "UTC" }),
   };
+}
+
+const STATE = {
+  problem: { icon: XCircle, tone: "text-kumkum-800" },
+  attention: { icon: AlertTriangle, tone: "text-haldi-700" },
+  ok: { icon: CheckCircle2, tone: "text-leaf-700" },
+  not_measured: { icon: CircleHelp, tone: "text-ink-muted" },
+  off: { icon: PowerOff, tone: "text-ink-muted" },
+} as const;
+
+export function StateIcon({ state }: { state: HealthPart["state"] }) {
+  const { icon: Icon, tone } = STATE[state];
+  return <Icon className={`size-5 shrink-0 ${tone}`} aria-hidden />;
+}
+
+/** A state in words and with its own icon, so colour is never the only sign. */
+export function StateLabel({ state }: { state: HealthPart["state"] }) {
+  const { t } = useTranslation();
+  return (
+    <span className={`inline-flex items-center gap-1.5 font-medium ${STATE[state].tone}`}>
+      <StateIcon state={state} />
+      {t(`sysadmin.health.states.${state}`)}
+    </span>
+  );
+}
+
+/** A moment as people say it here: the time alone for today, otherwise with its day. */
+export function useMoment() {
+  const { i18n } = useTranslation();
+  return (iso: string) => {
+    const at = new Date(iso);
+    const today = at.toDateString() === new Date().toDateString();
+    return at.toLocaleString(dateLocale(i18n.language), { ...(today ? {} : { dateStyle: "medium" as const }), timeStyle: "short" });
+  };
+}
+
+/** What is wrong with a part, in one sentence. */
+export function useIssue() {
+  const { t } = useTranslation();
+  const moment = useMoment();
+  const { number } = useNumbers();
+  return (p: HealthPart) => (p.issue ? t(`sysadmin.health.issue.${p.issue}`, { n: number(p.failed ?? 0), time: p.waiting_since ? moment(p.waiting_since) : "" }) : "");
 }
 
 export interface TableColumnDef<T> {
