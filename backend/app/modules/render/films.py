@@ -13,7 +13,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.authz.context import TreeContext
-from app.core import audit
+from app.core import audit, events
 from app.core.config import get_settings
 from app.core.db import bind_tree, get_sessionmaker
 from app.core.errors import NotFound
@@ -192,6 +192,14 @@ def withdraw(db: Session, tree_id: uuid.UUID, kind: RenderSubjectKind, subject_i
 
 
 # ---------------------------------------------------------------- lost workers
+def record_failure(code: str) -> None:
+    """For the System health screen. The renderer's own codes are not a fixed list, so only the known
+    ones keep their name; a film refused because its contents changed is not a fault."""
+    if code != "content_changed":
+        known = ("render_timeout", "worker_lost", "queue_unavailable")
+        events.outcome("films", code if code in known else "other")
+
+
 def recover(db: Session, tree_id: uuid.UUID) -> list[uuid.UUID]:
     """Give jobs whose worker died one more try, then fail them. Returns the ids to queue again;
     the caller commits first. Safe to run from several places at once: rows in use are skipped."""
@@ -217,6 +225,7 @@ def recover(db: Session, tree_id: uuid.UUID) -> list[uuid.UUID]:
             continue
         job.status, job.error_code, job.finished_at = RenderStatus.FAILED, "worker_lost", at
         job.error_message = "The export was interrupted"
+        record_failure("worker_lost")
         purge_payload(job)
     db.flush()
     return again

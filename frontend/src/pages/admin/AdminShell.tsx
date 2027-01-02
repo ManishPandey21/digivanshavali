@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Eye, History, Menu, Table2, User } from "lucide-react";
+import { Activity, ArrowLeft, Eye, Gauge, History, Menu, Table2, User } from "lucide-react";
 import { ApiError } from "../../api/client";
 import { useLogout, useMe } from "../../api/hooks/auth";
 import { useSystemSession } from "../../api/hooks/sysadmin";
@@ -14,8 +14,10 @@ import { NotFoundPage } from "../public/NotFoundPage";
 
 /** Only screens that exist are listed; the rest of ADR-0057 adds its own line when it is built. */
 const SCREENS = [
+  { to: "/admin/overview", label: "sysadmin.overview.title", icon: Gauge },
   { to: "/admin/data", label: "sysadmin.data", icon: Table2 },
   { to: "/admin/accounts", label: "sysadmin.accounts.title", icon: User },
+  { to: "/admin/health", label: "sysadmin.health.title", icon: Activity },
   { to: "/admin/activity", label: "sysadmin.activity.title", icon: History },
 ] as const;
 

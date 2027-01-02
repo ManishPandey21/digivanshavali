@@ -22961,6 +22961,28 @@
     }
    }
   },
+  "/api/v1/admin/system/health": {
+   "get": {
+    "tags": [
+     "system-admin"
+    ],
+    "summary": "System Health",
+    "description": "Each part of the system: does it work, when last, what waits and why it failed in 24 hours.",
+    "operationId": "system_health_api_v1_admin_system_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HealthOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -32677,6 +32699,53 @@
     ],
     "title": "EvidenceStatus"
    },
+   "FailureOut": {
+    "properties": {
+     "reason": {
+      "type": "string",
+      "enum": [
+       "server_error",
+       "job",
+       "address_refused",
+       "message_refused",
+       "login_refused",
+       "busy",
+       "unreachable",
+       "not_queued",
+       "render_timeout",
+       "worker_lost",
+       "queue_unavailable",
+       "import_failed",
+       "export_failed",
+       "file_failed",
+       "other"
+      ],
+      "title": "Reason"
+     },
+     "task": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Task"
+     },
+     "count": {
+      "type": "integer",
+      "title": "Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "reason",
+     "task",
+     "count"
+    ],
+    "title": "FailureOut"
+   },
    "FamilyAddressCreateIn": {
     "properties": {
      "label": {
@@ -34957,6 +35026,28 @@
     },
     "type": "object",
     "title": "HTTPValidationError"
+   },
+   "HealthOut": {
+    "properties": {
+     "checked_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Checked At"
+     },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/PartOut"
+      },
+      "type": "array",
+      "title": "Parts"
+     }
+    },
+    "type": "object",
+    "required": [
+     "checked_at",
+     "parts"
+    ],
+    "title": "HealthOut"
    },
    "HeritageAttribute": {
     "type": "string",
@@ -41315,6 +41406,119 @@
     },
     "type": "object",
     "title": "ParcelUpdate"
+   },
+   "PartOut": {
+    "properties": {
+     "part": {
+      "type": "string",
+      "enum": [
+       "web",
+       "jobs",
+       "films",
+       "email",
+       "sms",
+       "whatsapp",
+       "files",
+       "storage",
+       "backups"
+      ],
+      "title": "Part"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "problem",
+       "attention",
+       "ok",
+       "not_measured",
+       "off"
+      ],
+      "title": "State"
+     },
+     "issue": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "unreachable",
+         "no_worker",
+         "failing",
+         "waiting",
+         "some_failed"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Issue"
+     },
+     "last_success": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Success"
+     },
+     "waiting": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Waiting"
+     },
+     "waiting_since": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Waiting Since"
+     },
+     "failed": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Failed"
+     },
+     "failures": {
+      "items": {
+       "$ref": "#/components/schemas/FailureOut"
+      },
+      "type": "array",
+      "title": "Failures"
+     }
+    },
+    "type": "object",
+    "required": [
+     "part",
+     "state",
+     "issue",
+     "last_success",
+     "waiting",
+     "waiting_since",
+     "failed",
+     "failures"
+    ],
+    "title": "PartOut"
    },
    "ParticipantIn": {
     "properties": {

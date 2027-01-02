@@ -260,6 +260,7 @@ def upload(ctx: TreeContext, filename: str | None, data: bytes) -> ImportJob:
         job.staged = staged
         job.report = report
         job.status = JobStatus.READY
+        events.outcome("files")
     except Exception as exc:  # tolerate anything the parser/stager did not anticipate
         # Type and code location only: parser messages can quote lines of the family file.
         log.error(
@@ -269,6 +270,7 @@ def upload(ctx: TreeContext, filename: str | None, data: bytes) -> ImportJob:
             "".join(traceback.format_tb(exc.__traceback__)),
         )
         events.record("gedcom_import_failed")
+        events.outcome("files", "import_failed")
         job.status = JobStatus.FAILED
         job.error = f"The file could not be processed ({type(exc).__name__})"
         job.report = {"file": file_info, "errors": [{"line": None, "code": "internal", "message": job.error}]}
@@ -403,6 +405,7 @@ def cancel(ctx: TreeContext, job_id: uuid.UUID) -> ImportJob:
 
 
 # --------------------------------------------------------------------------- export
+@events.watched("files", "export_failed")
 def export(ctx: TreeContext, *, exclude_living: bool, include_sensitive: bool) -> tuple[bytes, str]:
     ctx.require(Permission.GEDCOM_EXPORT)
     if include_sensitive:

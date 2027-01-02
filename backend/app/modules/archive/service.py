@@ -30,7 +30,7 @@ from sqlalchemy import select
 
 from app.authz.context import TreeContext
 from app.authz.permissions import Permission
-from app.core import audit
+from app.core import audit, events
 from app.core.errors import Forbidden
 from app.core.storage import get_store
 from app.models import (
@@ -65,6 +65,7 @@ def _safe(name: str) -> str:
     return keep[:120]
 
 
+@events.watched("files", "export_failed")
 def build_archive(
     ctx: TreeContext, *, exclude_living: bool, include_sensitive: bool, include_vault_documents: bool
 ) -> tuple[bytes, str, dict[str, Any]]:

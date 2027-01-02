@@ -123,6 +123,7 @@ def install_error_handlers(app: FastAPI) -> None:
         # only its type is logged; the counter drives the storage-failure alert.
         log.error("object storage error: %s", type(exc).__name__)
         events.record("storage_error")
+        events.outcome("storage", "file_failed")
         return JSONResponse(
             status_code=503,
             headers={"Retry-After": "30"},

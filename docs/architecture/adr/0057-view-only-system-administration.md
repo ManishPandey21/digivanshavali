@@ -1,6 +1,6 @@
 # ADR-0057: A view-only system administration area
 
-- Status: **Accepted**. The owner approved the plan on 1 January 2027 and the drawings on 2 January 2027. Step 1 (permission, frame, Data tables) is built; the rest is not
+- Status: **Accepted**. The owner approved the plan on 1 January 2027 and the drawings on 2 January 2027. Steps 1 to 3 are built (see below); step 4, Suggestion lists, is not
 - Date: 2027-01-01
 - Extends: ADR-0028 §7–§8 (platform capabilities, no access to family trees)
 - Relates to: ADR-0002 (row-level security), ADR-0006 (authorisation), ADR-0033 (audit retention), ADR-0054 (consent)
@@ -102,3 +102,24 @@ data and can change it. The privacy model promises that a platform administrator
   is listed. From `details` only a real table name, a known capability and the grant (shown as the holder's name) are
   used. This narrows section 3: free text in `details` is never shown. Period up to 365 days, 50 entries a page.
 - `signup_source` is hidden in the accounts table as well: the model says it is never shown for a person.
+
+## As built: step 3, Overview and System health
+
+- `GET /admin/system/health` serves both screens. **Section 7 is narrowed:** there is no database function for job counts
+  and no migration. Nothing in a family table is asked. Each part records its own result when it works or fails, and the
+  two job queues are read directly.
+- `app.core.events.outcome(part, reason)` keeps, in Redis (in memory without it), when a part last worked and last failed, and
+  how many failures it had per hour and reason. Hours disappear after 26 hours. Parts and reasons are fixed names from
+  the code; a mail server's reply, a renderer's own text or a provider's code is turned into one of them first.
+  "In 24 hours" covers the current hour and the 24 before it.
+- Parts: website and database (unhandled errors), background jobs, films, email, SMS, WhatsApp, imports and exports,
+  storage, backups. A film refused because its contents changed is not a failure.
+- **Problem:** the queue does not answer, no worker runs, or the last attempt failed. **Needs a look:** something has waited too
+  long (15 minutes; films 30), or something failed but it works again. **Not measured:** nothing is recorded.
+  A refused address is counted but is never by itself a problem: the mail service did its work. Not measured
+  is never shown as working, and Overview names these parts beside "No problems found".
+- Failures are given exactly, unlike row counts: they are platform-wide, and say nothing of who was affected.
+- **Backups are not measured here.** They run outside the app, which has no access to their results. The server's own alarm
+  (`BackupFailed`, `BackupStale`) watches them.
+- An email that is tried four times counts as up to four failures. Waiting emails are not counted apart: they share the general queue.
+- If Redis loses its data, the record starts again as "not measured". The Prometheus counters and alarms are unchanged.

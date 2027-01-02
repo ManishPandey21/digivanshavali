@@ -5697,6 +5697,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/system/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System Health
+         * @description Each part of the system: does it work, when last, what waits and why it failed in 24 hours.
+         */
+        get: operations["system_health_api_v1_admin_system_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -8696,6 +8716,18 @@ export interface components {
          * @enum {string}
          */
         EvidenceStatus: "USER_ASSERTION" | "FAMILY_RECOLLECTION" | "SOURCED" | "CORROBORATED" | "DISPUTED" | "SUPERSEDED" | "DISPROVEN";
+        /** FailureOut */
+        FailureOut: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "server_error" | "job" | "address_refused" | "message_refused" | "login_refused" | "busy" | "unreachable" | "not_queued" | "render_timeout" | "worker_lost" | "queue_unavailable" | "import_failed" | "export_failed" | "file_failed" | "other";
+            /** Task */
+            task: string | null;
+            /** Count */
+            count: number;
+        };
         /** FamilyAddressCreateIn */
         FamilyAddressCreateIn: {
             /** Label */
@@ -9472,6 +9504,16 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HealthOut */
+        HealthOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Parts */
+            parts: components["schemas"]["PartOut"][];
         };
         /**
          * HeritageAttribute
@@ -11479,6 +11521,31 @@ export interface components {
             notes?: string | null;
             /** Parent Parcel Id */
             parent_parcel_id?: string | null;
+        };
+        /** PartOut */
+        PartOut: {
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "web" | "jobs" | "films" | "email" | "sms" | "whatsapp" | "files" | "storage" | "backups";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "problem" | "attention" | "ok" | "not_measured" | "off";
+            /** Issue */
+            issue: ("unreachable" | "no_worker" | "failing" | "waiting" | "some_failed") | null;
+            /** Last Success */
+            last_success: string | null;
+            /** Waiting */
+            waiting: number | null;
+            /** Waiting Since */
+            waiting_since: string | null;
+            /** Failed */
+            failed: number | null;
+            /** Failures */
+            failures: components["schemas"]["FailureOut"][];
         };
         /** ParticipantIn */
         ParticipantIn: {
@@ -29002,6 +29069,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    system_health_api_v1_admin_system_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOut"];
                 };
             };
         };

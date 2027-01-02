@@ -25,6 +25,8 @@ const AccountPage = lazy(() => import("./pages/AccountPage").then((m) => ({ defa
 const AddPersonPage = lazy(() => import("./pages/tree/AddPersonPage").then((m) => ({ default: m.AddPersonPage })));
 const AdminShell = lazy(() => import("./pages/admin/AdminShell").then((m) => ({ default: m.AdminShell })));
 const AccountsPage = lazy(() => import("./pages/admin/AccountsPage").then((m) => ({ default: m.AccountsPage })));
+const HealthPage = lazy(() => import("./pages/admin/HealthPage").then((m) => ({ default: m.HealthPage })));
+const OverviewPage = lazy(() => import("./pages/admin/OverviewPage").then((m) => ({ default: m.OverviewPage })));
 const ActivityPage = lazy(() => import("./pages/admin/ActivityPage").then((m) => ({ default: m.ActivityPage })));
 const DataTablesPage = lazy(() => import("./pages/admin/DataTablesPage").then((m) => ({ default: m.DataTablesPage })));
 const DataTablePage = lazy(() => import("./pages/admin/DataTablePage").then((m) => ({ default: m.DataTablePage })));
@@ -230,7 +232,9 @@ export default function App() {
             <Route path="/consent" element={null} />
           </Route>
           <Route path="/admin" element={<AdminShell />}>
-            <Route index element={<Navigate to="/admin/data" replace />} />
+            <Route index element={<Navigate to="/admin/overview" replace />} />
+            <Route path="overview" element={<OverviewPage />} />
+            <Route path="health" element={<HealthPage />} />
             <Route path="data" element={<DataTablesPage />} />
             <Route path="data/:table" element={<DataTablePage />} />
             <Route path="accounts" element={<AccountsPage />} />

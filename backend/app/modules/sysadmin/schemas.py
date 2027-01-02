@@ -108,3 +108,47 @@ class ActivityPageOut(ApiModel):
     items: list[ActivityOut]
     next_cursor: str | None
     administrators: list[AdministratorOut]
+
+
+HealthPart = Literal["web", "jobs", "films", "email", "sms", "whatsapp", "files", "storage", "backups"]
+
+
+class FailureOut(ApiModel):
+    reason: Literal[
+        "server_error",
+        "job",
+        "address_refused",
+        "message_refused",
+        "login_refused",
+        "busy",
+        "unreachable",
+        "not_queued",
+        "render_timeout",
+        "worker_lost",
+        "queue_unavailable",
+        "import_failed",
+        "export_failed",
+        "file_failed",
+        "other",
+    ]
+    # the background task that stopped, for ``job``
+    task: str | None
+    count: int
+
+
+class PartOut(ApiModel):
+    part: HealthPart
+    # not_measured: nothing is known, which is never shown as working
+    state: Literal["problem", "attention", "ok", "not_measured", "off"]
+    # why it is not ok, the most serious first
+    issue: Literal["unreachable", "no_worker", "failing", "waiting", "some_failed"] | None
+    last_success: dt.datetime | None
+    waiting: int | None
+    waiting_since: dt.datetime | None
+    failed: int | None
+    failures: list[FailureOut]
+
+
+class HealthOut(ApiModel):
+    checked_at: dt.datetime
+    parts: list[PartOut]

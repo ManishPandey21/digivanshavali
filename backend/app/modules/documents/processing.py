@@ -39,6 +39,7 @@ def process_document(document_id: str, tree_id: str, force_ocr: bool = False) ->
         except StorageError:
             log.error("document %s: original could not be read from storage", doc.id)
             events.record("storage_error")
+            events.outcome("storage", "file_failed")
             doc.preview_status = ProcessingStatus.FAILED
             if doc.ocr_status == ProcessingStatus.PENDING:
                 doc.ocr_status = ProcessingStatus.FAILED

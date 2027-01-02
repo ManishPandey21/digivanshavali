@@ -21,11 +21,12 @@ from app.core.config import get_settings
 from app.core.errors import NotFound
 from app.core.ratelimit import enforce
 from app.modules.identity.schemas import EmailIn
-from app.modules.sysadmin import people, service
+from app.modules.sysadmin import health, people, service
 from app.modules.sysadmin.schemas import (
     AccountOut,
     ActivityPageOut,
     Cell,
+    HealthOut,
     SystemSessionOut,
     TableDetailOut,
     TableListOut,
@@ -113,3 +114,9 @@ def list_activity(
 ) -> ActivityPageOut:
     """What administrators and operators did here, newest first. Nothing that belongs to a family."""
     return people.activity(ctx.db, administrator=administrator, days=days, cursor=cursor, limit=limit)
+
+
+@router.get("/health", response_model=HealthOut)
+def system_health(ctx: SystemReader) -> HealthOut:
+    """Each part of the system: does it work, when last, what waits and why it failed in 24 hours."""
+    return health.health(ctx.db)

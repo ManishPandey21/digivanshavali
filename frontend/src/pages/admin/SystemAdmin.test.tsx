@@ -30,6 +30,17 @@ const activity = {
   next_cursor: null,
   administrators: [{ id: "u1", name: "Asha Rao" }],
 };
+const part = (name: string, state: string, more = {}) => ({ part: name, state, issue: null, last_success: null, waiting: null, waiting_since: null, failed: 0, failures: [], ...more });
+const health = {
+  checked_at: "2027-01-02T05:12:00Z",
+  parts: [
+    part("email", "problem", { issue: "failing", failed: 4, last_success: "2027-01-01T05:01:00Z", failures: [{ reason: "address_refused", task: null, count: 3 }, { reason: "busy", task: null, count: 1 }] }),
+    part("films", "attention", { issue: "waiting", waiting: 1, waiting_since: "2027-01-01T02:00:00Z" }),
+    part("web", "ok", { last_success: "2027-01-02T05:12:00Z" }),
+    part("backups", "not_measured", { failed: null }),
+    part("sms", "off", { failed: null }),
+  ],
+};
 const refused = (code: string, status: number) => jsonResponse({ error: { code, message: "No", details: null } }, status);
 
 function open(route: string, over: Record<string, () => Response> = {}) {
@@ -81,7 +92,7 @@ describe("system administration", () => {
   });
 
   it("lists every table, never writing an unknown or small count as a number", async () => {
-    open("/admin");
+    open("/admin/data");
     const line = async (name: string) => (await screen.findByRole("link", { name })).closest("tr")!;
     expect(await line("app_user")).toHaveTextContent(/People who can sign in.*Accounts.*1,284.*\+96/);
     expect(await line("geo_unit")).toHaveTextContent("6,24,310");
@@ -169,6 +180,37 @@ describe("system administration", () => {
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Period" }), "Last 7 days");
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Administrator" }), "Asha Rao");
     await waitFor(() => expect(calls.at(-1)).toMatch(/activity\?(?=.*administrator=u1)(?=.*days=7)/));
+  });
+
+  it("opens on what is wrong, and the totals", async () => {
+    open("/admin", { "/admin/system/health": () => jsonResponse(health) });
+    expect(await screen.findByText("Email: Problem")).toBeInTheDocument();
+    expect(screen.getByText("The last attempt failed. Failed in 24 hours: 4.")).toBeInTheDocument();
+    expect(screen.getByText("Films and pictures: Needs a look")).toBeInTheDocument();
+    expect(screen.queryByText("No problems found")).not.toBeInTheDocument();
+    expect(screen.getByText("Not measured, so not included: Backups.")).toBeInTheDocument();
+    const totals = await screen.findByRole("table", { name: "Totals" });
+    expect(within(totals).getByText("Accounts").closest("tr")).toHaveTextContent("1,284");
+    expect(within(totals).getByText("People in families").closest("tr")).toHaveTextContent("Not available");
+  });
+
+  it("says that nothing is wrong, and names what nobody measures", async () => {
+    open("/admin/overview", { "/admin/system/health": () => jsonResponse({ ...health, parts: health.parts.slice(2) }) });
+    expect(await screen.findByText("No problems found")).toBeInTheDocument();
+    expect(screen.getByText("Not measured, so not included: Backups.")).toBeInTheDocument();
+  });
+
+  it("tells each part's state in words, why it failed and what to do", async () => {
+    const calls = open("/admin/health", { "/admin/system/health": () => jsonResponse(health) });
+    const grid = await screen.findByRole("table", { name: "System health" });
+    expect(within(grid).getByText("Email").closest("tr")).toHaveTextContent(/Problem.*1 Jan 2027.*4/);
+    expect(within(grid).getByText("Backups").closest("tr")).toHaveTextContent("Not measured");
+    expect(within(grid).getByText("SMS").closest("tr")).toHaveTextContent("Not switched on");
+    const why = screen.getByRole("table", { name: "Email: why it failed" });
+    expect(within(why).getByText("The address was refused").closest("tr")).toHaveTextContent(/3.*Usually nothing/);
+    const before = calls.filter((c) => c.endsWith("/health")).length;
+    await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(calls.filter((c) => c.endsWith("/health")).length).toBe(before + 1));
   });
 
   it("speaks Hindi", async () => {

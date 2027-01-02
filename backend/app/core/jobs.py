@@ -26,6 +26,9 @@ JOB_TIMEOUT_S = 900
 # Failed jobs keep their arguments in Redis (for retry and inspection) this long, not RQ's 1 year.
 JOB_FAILURE_TTL_S = 7 * 24 * 3600
 
+# Jobs of a part that keeps its own record for the System health screen (``events.outcome``).
+OWN_RECORD = frozenset({"app.core.mailer.deliver", "app.modules.render.service.run_render"})
+
 
 def job_name(fn: Callable[..., Any]) -> str:
     return f"{fn.__module__}.{fn.__qualname__}"
@@ -40,8 +43,12 @@ def run_job(name: str, args: Sequence[Any], kwargs: dict[str, Any]) -> Any:
         result = fn(*args, **kwargs)
     except Exception:
         events.record_job(name, "failed", time.perf_counter() - start)
+        if name not in OWN_RECORD:
+            events.outcome("jobs", f"job:{name}")
         raise
     events.record_job(name, "succeeded", time.perf_counter() - start)
+    if name not in OWN_RECORD:
+        events.outcome("jobs")
     return result
 
 

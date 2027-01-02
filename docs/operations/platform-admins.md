@@ -45,6 +45,9 @@ With the application's own URL the commands stop with "permission denied"; that 
   opened is recorded (`sysadmin.rows_viewed`, with the table's name only).
 - **Accounts** helps one person who cannot sign in. Ask for the full email address they use; the page says what
   stops them and what they can do, ready to copy. Nothing can be reset or unlocked there. At most 10 lookups a minute.
+- **Overview** and **System health** say whether each part works, when it last did and why it failed in 24 hours. “Not
+  measured” means nothing was recorded, for example just after Redis was emptied. Backups are always “Not measured”:
+  rely on the server's alarm for them.
 - **Activity** lists who opened the area, rows or an account, and who was given or lost the permission.
 - Row counts come from a daily job. To fill them at once: `python -m app.cli.maintenance count-tables`.
 - To close it for everyone, set the switch to `false` and restart the API.
