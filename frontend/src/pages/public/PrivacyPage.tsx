@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ContactDetails } from "../../components/ContactDetails";
+import { ReadInOtherLanguage } from "../../components/layout/LanguageSwitcher";
 import { siteInfo } from "../../lib/siteInfo";
+import { LegalLinks } from "./InfoPages";
 import { PublicChrome } from "./PublicChrome";
 
 /**
@@ -25,6 +27,9 @@ export const PRIVACY_SECTIONS: readonly Section[] = [
   { id: "donations", body: true },
   { id: "changes", body: true },
 ];
+
+/** The plain-language summary at the top; each point restates a section below, it adds nothing new. */
+export const PRIVACY_SHORT = ["private", "living", "sell", "choices", "others", "contact"] as const;
 
 /** Every translation key the page reads, for the locale completeness test. */
 export function privacyNoticeKeys(): string[] {
@@ -53,6 +58,17 @@ export function PrivacyPage() {
       <main id="main" className="mx-auto max-w-3xl px-4 py-10 sm:py-14">
         <h1 className="font-display text-3xl font-bold sm:text-4xl">{k("title")}</h1>
         <p className="mt-2 text-sm text-ink-muted">{k("updated")}</p>
+        <ReadInOtherLanguage className="mt-4" />
+        <section aria-labelledby="privacy-short" className="card mt-6 border-kumkum-200 bg-kumkum-50/50 p-5 sm:p-6">
+          <h2 id="privacy-short" className="font-display text-xl font-bold sm:text-2xl">
+            {t("site.legal.privacyShort.title")}
+          </h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-lg leading-relaxed">
+            {PRIVACY_SHORT.map((p) => (
+              <li key={p}>{t(`site.legal.privacyShort.points.${p}`)}</li>
+            ))}
+          </ul>
+        </section>
         <p className="mt-6 leading-relaxed">{k("intro")}</p>
 
         <nav aria-labelledby="privacy-contents" className="card mt-8 p-5">
@@ -106,7 +122,8 @@ export function PrivacyPage() {
           <ContactDetails show={["grievance", "support", "whatsapp", "address"]} className="card mt-4 grid gap-x-8 p-5 sm:grid-cols-2" muted="text-ink-muted" link="font-medium text-kumkum-800 underline" />
         </section>
 
-        <p className="mt-12">
+        <LegalLinks current="/privacy" />
+        <p className="mt-6">
           <Link to="/" className="font-medium text-kumkum-800 underline">
             {k("backHome")}
           </Link>

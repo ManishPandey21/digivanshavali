@@ -299,4 +299,43 @@ describe("site information pages", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Terms of use" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Respect living relatives" })).toBeInTheDocument();
   });
+
+  it("keeps the legal pages simple: a disclaimer, a privacy summary, contact by email only, and Hindi one tap away", async () => {
+    vi.stubEnv("VITE_OPERATOR_NAME", "Test Operator");
+    stubApi(false);
+    try {
+      renderWithProviders(<App />, { tree: null, route: "/disclaimer" });
+      expect(await screen.findByRole("heading", { level: 1, name: "Disclaimer" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Family records are not legal proof" })).toBeInTheDocument();
+      const contact = screen.getByRole("region", { name: "Questions and requests" });
+      expect(within(contact).getByRole("link", { name: "support@vanshavali.app" })).toHaveAttribute("href", "mailto:support@vanshavali.app");
+      expect(within(contact).getByRole("link", { name: "grievance@vanshavali.app" })).toHaveAttribute("href", "mailto:grievance@vanshavali.app");
+      expect(screen.queryByText(/Test Operator/)).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Disclaimer" })).toHaveAttribute("href", "/disclaimer"); // footer
+
+      await userEvent.click(screen.getByRole("button", { name: "हिन्दी में पढ़ें" }));
+      expect(await screen.findByRole("heading", { level: 1, name: "अस्वीकरण" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "पारिवारिक अभिलेख कानूनी प्रमाण नहीं हैं" })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Read in English" }));
+      expect(await screen.findByRole("heading", { level: 1, name: "Disclaimer" })).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage("en");
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("names no operator on the terms, and opens the privacy notice with a short summary", async () => {
+    vi.stubEnv("VITE_OPERATOR_NAME", "Test Operator");
+    stubApi(false);
+    const { unmount } = renderWithProviders(<App />, { tree: null, route: "/terms" });
+    expect(await screen.findByRole("heading", { level: 1, name: "Terms of use" })).toBeInTheDocument();
+    expect(screen.queryByText(/Test Operator/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "हिन्दी में पढ़ें" })).toBeInTheDocument();
+    unmount();
+    renderWithProviders(<App />, { tree: null, route: "/privacy" });
+    const short = await screen.findByRole("region", { name: "In short" });
+    expect(within(short).getAllByRole("listitem")).toHaveLength(6);
+    expect(screen.getByRole("navigation", { name: "Also read" })).toHaveTextContent(/Terms of use.*Disclaimer/);
+    vi.unstubAllEnvs();
+  });
 });

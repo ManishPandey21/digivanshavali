@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowRight, Building2, LifeBuoy, Scale, type LucideIcon } from "lucide-react";
 import { ContactDetails, type ContactKind } from "../../components/ContactDetails";
 import { siteInfo } from "../../lib/siteInfo";
+import { ReadInOtherLanguage } from "../../components/layout/LanguageSwitcher";
 import { PublicChrome } from "./PublicChrome";
 
 /** Who runs Vanshavali and how to reach them, and the terms of use (UX audit A4). */
@@ -80,26 +81,99 @@ export function ContactPage() {
 
 export const TERMS_SECTIONS = ["account", "content", "living", "conduct", "roles", "service", "ending", "changes"] as const;
 
+/**
+ * The email addresses published on the landing page, in one sentence. The legal pages name no person
+ * or company: the support and grievance mailboxes are the way to reach Vanshavali.
+ */
+export function LegalContact() {
+  const { t } = useTranslation();
+  const info = siteInfo();
+  const MARK = "\u2063";
+  const parts = t("site.legal.contactBody", { support: MARK, grievance: MARK }).split(MARK);
+  const mail = (address: string) => (
+    <a href={`mailto:${address}`} className="font-semibold text-rust underline underline-offset-4 [overflow-wrap:anywhere]">
+      {address}
+    </a>
+  );
+  return (
+    <section aria-labelledby="legal-contact" className="card mt-10 p-5 sm:p-6">
+      <h2 id="legal-contact" className="font-display text-xl font-bold sm:text-2xl">
+        {t("site.legal.contactTitle")}
+      </h2>
+      <p className="mt-2 text-lg leading-relaxed text-umber">
+        {parts[0]}
+        {mail(info.supportEmail)}
+        {parts[1]}
+        {mail(info.grievanceEmail)}
+        {parts[2]}
+      </p>
+    </section>
+  );
+}
+
+/** Links between the three legal pages, leaving out the one being read. */
+export function LegalLinks({ current }: { current: "/privacy" | "/terms" | "/disclaimer" }) {
+  const { t } = useTranslation();
+  const pages = [
+    { to: "/privacy", label: t("privacyNotice.title") },
+    { to: "/terms", label: t("site.terms.title") },
+    { to: "/disclaimer", label: t("site.legal.disclaimer.title") },
+  ].filter((p) => p.to !== current);
+  return (
+    <nav aria-label={t("site.legal.alsoRead")} className="mt-8 flex flex-wrap items-center gap-x-6 text-lg">
+      <span className="text-umber">{t("site.legal.alsoRead")}:</span>
+      {pages.map((p) => (
+        <Link key={p.to} to={p.to} className="inline-flex min-h-11 items-center font-medium text-rust underline underline-offset-4">
+          {p.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export function TermsPage() {
   const { t } = useTranslation();
-  const { operatorName } = siteInfo();
   return (
     <PublicChrome>
       <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-10 sm:py-16">
         <h1 className="font-display text-3xl font-bold sm:text-4xl">{t("site.terms.title")}</h1>
         <p className="mt-2 text-base text-umber">{t("site.terms.updated")}</p>
-        <p className="mt-6 text-lg leading-relaxed">{operatorName ? t("site.terms.introNamed", { operator: operatorName }) : t("site.terms.intro")}</p>
+        <ReadInOtherLanguage className="mt-4" />
+        <p className="mt-6 text-lg leading-relaxed">{t("site.terms.intro")}</p>
         {TERMS_SECTIONS.map((s) => (
           <section key={s} className="mt-8">
             <h2 className="font-display text-xl font-bold sm:text-2xl">{t(`site.terms.sections.${s}.title`)}</h2>
             <p className="mt-2 text-lg leading-relaxed text-umber">{t(`site.terms.sections.${s}.body`)}</p>
           </section>
         ))}
-        <p className="mt-10">
-          <Link to="/contact" className="inline-flex min-h-11 items-center text-lg font-medium text-rust underline underline-offset-4">
-            {t("site.contactLink")}
-          </Link>
-        </p>
+        <LegalContact />
+        <LegalLinks current="/terms" />
+      </main>
+    </PublicChrome>
+  );
+}
+
+export const DISCLAIMER_SECTIONS = ["records", "jyotish", "advice", "accuracy", "links", "donations"] as const;
+
+/** What Vanshavali is not: proof, professional advice or an error-free service. Plain words, both languages. */
+export function DisclaimerPage() {
+  const { t } = useTranslation();
+  const k = (key: string) => t(`site.legal.disclaimer.${key}`);
+  return (
+    <PublicChrome>
+      <main id="main" tabIndex={-1} className="mx-auto max-w-3xl px-4 py-10 sm:py-16">
+        <h1 className="font-display text-3xl font-bold sm:text-4xl">{k("title")}</h1>
+        <p className="mt-2 text-base text-umber">{k("updated")}</p>
+        <ReadInOtherLanguage className="mt-4" />
+        <p className="mt-6 text-lg leading-relaxed">{k("intro")}</p>
+        {DISCLAIMER_SECTIONS.map((s) => (
+          <section key={s} className="mt-8">
+            <h2 className="font-display text-xl font-bold sm:text-2xl">{k(`sections.${s}.title`)}</h2>
+            <p className="mt-2 text-lg leading-relaxed text-umber">{k(`sections.${s}.body`)}</p>
+          </section>
+        ))}
+        <LegalContact />
+        <LegalLinks current="/disclaimer" />
       </main>
     </PublicChrome>
   );
