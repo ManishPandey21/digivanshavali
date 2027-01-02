@@ -5737,6 +5737,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/system/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggestion Lists
+         * @description Every common suggestion list with its number of terms. Nothing a family added is counted.
+         */
+        get: operations["suggestion_lists_api_v1_admin_system_lists_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/system/lists/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggestion List */
+        get: operations["suggestion_list_api_v1_admin_system_lists__key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -10416,6 +10453,92 @@ export interface components {
              * @enum {string}
              */
             state: "valid" | "expired" | "used";
+        };
+        /** ListDetailOut */
+        ListDetailOut: {
+            /** Key */
+            key: string;
+            /** Description */
+            description: string;
+            /** Version */
+            version: number;
+            /** Source */
+            source: string | null;
+            /** Licence */
+            licence: string | null;
+            /** Allows Custom */
+            allows_custom: boolean;
+            /** Reviewed */
+            reviewed: number;
+            /** Draft */
+            draft: number;
+            /** Retired */
+            retired: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Suggestions On */
+            suggestions_on: boolean;
+            /** Terms */
+            terms: components["schemas"]["ListTermOut"][];
+        };
+        /**
+         * ListOut
+         * @description One suggestion list: public reference data, nothing of a family.
+         */
+        ListOut: {
+            /** Key */
+            key: string;
+            /** Description */
+            description: string;
+            /** Version */
+            version: number;
+            /** Source */
+            source: string | null;
+            /** Licence */
+            licence: string | null;
+            /** Allows Custom */
+            allows_custom: boolean;
+            /** Reviewed */
+            reviewed: number;
+            /** Draft */
+            draft: number;
+            /** Retired */
+            retired: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ListTermOut */
+        ListTermOut: {
+            /** Code */
+            code: string;
+            /** Labels */
+            labels: {
+                [key: string]: string;
+            };
+            /** Aliases */
+            aliases: string[];
+            /** Parent */
+            parent: string | null;
+            /** Source Url */
+            source_url: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "reviewed" | "retired";
+        };
+        /** ListsOut */
+        ListsOut: {
+            /** Suggestions On */
+            suggestions_on: boolean;
+            /** Items */
+            items: components["schemas"]["ListOut"][];
         };
         /**
          * LocationPrecision
@@ -29172,6 +29295,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReachOut"];
+                };
+            };
+        };
+    };
+    suggestion_lists_api_v1_admin_system_lists_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListsOut"];
+                };
+            };
+        };
+    };
+    suggestion_list_api_v1_admin_system_lists__key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

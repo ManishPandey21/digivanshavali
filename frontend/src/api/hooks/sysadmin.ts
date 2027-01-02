@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useMe } from "./auth";
 import { ApiError, api } from "../client";
 import type { components } from "../schema";
 
@@ -11,13 +12,18 @@ export type Row = Record<string, Cell>;
 /** A refusal is an answer, not a fault to try again. */
 const retry = (count: number, error: unknown) => !(error instanceof ApiError && error.status < 500) && count < 2;
 
-export const useSystemSession = () =>
-  useQuery({
-    queryKey: ["sysadmin", "session"],
-    queryFn: ({ signal }) => api.get<components["schemas"]["SystemSessionOut"]>("/admin/system/session", undefined, signal),
+/** Who may come in, and to what: a holder of master_data.admin alone sees the suggestion lists only. */
+export const useSystemSession = () => {
+  const held = useMe().data?.platform_capabilities ?? [];
+  const listsOnly = held.includes("master_data.admin") && !held.includes("system.read");
+  const query = useQuery({
+    queryKey: ["sysadmin", "session", listsOnly],
+    queryFn: ({ signal }) => api.get<unknown>(listsOnly ? "/admin/master-data/session" : "/admin/system/session", undefined, signal),
     staleTime: 60_000,
     retry,
   });
+  return { ...query, listsOnly };
+};
 
 export const useDataTables = () =>
   useQuery({
@@ -69,3 +75,11 @@ export const useSystemHealth = () =>
 export type Reach = components["schemas"]["ReachOut"];
 export const useReach = () =>
   useQuery({ queryKey: ["sysadmin", "reach"], queryFn: ({ signal }) => api.get<Reach>("/admin/system/reach", undefined, signal), retry });
+
+export type SuggestionList = components["schemas"]["ListOut"];
+export type SuggestionTerm = components["schemas"]["ListTermOut"];
+export const useSuggestionLists = () =>
+  useQuery({ queryKey: ["sysadmin", "lists"], queryFn: ({ signal }) => api.get<components["schemas"]["ListsOut"]>("/admin/system/lists", undefined, signal), retry });
+
+export const useSuggestionList = (key: string) =>
+  useQuery({ queryKey: ["sysadmin", "lists", key], queryFn: ({ signal }) => api.get<components["schemas"]["ListDetailOut"]>(`/admin/system/lists/${encodeURIComponent(key)}`, undefined, signal), retry });

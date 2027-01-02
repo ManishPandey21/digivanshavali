@@ -27,6 +27,8 @@ const AdminShell = lazy(() => import("./pages/admin/AdminShell").then((m) => ({ 
 const AccountsPage = lazy(() => import("./pages/admin/AccountsPage").then((m) => ({ default: m.AccountsPage })));
 const HealthPage = lazy(() => import("./pages/admin/HealthPage").then((m) => ({ default: m.HealthPage })));
 const OverviewPage = lazy(() => import("./pages/admin/OverviewPage").then((m) => ({ default: m.OverviewPage })));
+const SuggestionListsPage = lazy(() => import("./pages/admin/SuggestionListsPage").then((m) => ({ default: m.SuggestionListsPage })));
+const SuggestionListPage = lazy(() => import("./pages/admin/SuggestionListPage").then((m) => ({ default: m.SuggestionListPage })));
 const ActivityPage = lazy(() => import("./pages/admin/ActivityPage").then((m) => ({ default: m.ActivityPage })));
 const DataTablesPage = lazy(() => import("./pages/admin/DataTablesPage").then((m) => ({ default: m.DataTablesPage })));
 const DataTablePage = lazy(() => import("./pages/admin/DataTablePage").then((m) => ({ default: m.DataTablePage })));
@@ -235,6 +237,8 @@ export default function App() {
             <Route index element={<Navigate to="/admin/overview" replace />} />
             <Route path="overview" element={<OverviewPage />} />
             <Route path="health" element={<HealthPage />} />
+            <Route path="master-data" element={<SuggestionListsPage />} />
+            <Route path="master-data/:key" element={<SuggestionListPage />} />
             <Route path="data" element={<DataTablesPage />} />
             <Route path="data/:table" element={<DataTablePage />} />
             <Route path="accounts" element={<AccountsPage />} />

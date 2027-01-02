@@ -17,7 +17,7 @@ from app.authz.context import RequestInfo, TreeContext, load_public_context, loa
 from app.authz.platform import PlatformCapability, require_platform
 from app.core.config import get_settings
 from app.core.db import get_db
-from app.core.errors import ApiError, Unauthorized
+from app.core.errors import ApiError, NotFound, Unauthorized
 from app.core.security import token_hash
 from app.models import User, UserSession
 
@@ -160,6 +160,16 @@ def system_reader(request: Request, db: DbDep, user: CurrentUser) -> PlatformCon
     return _platform(request, db, user, PlatformCapability.SYSTEM_READ, write=False)
 
 
+def lists_reader(request: Request, db: DbDep, user: CurrentUser) -> PlatformContext:
+    """Looking at the suggestion lists: open to a holder of either capability (ADR-0057 §2), each
+    under the switch of their own area. Somebody with neither gets the same 404 as elsewhere."""
+    try:
+        return system_reader(request, db, user)
+    except NotFound:
+        return master_data_admin(request, db, user)
+
+
+ListsReader = Annotated[PlatformContext, Depends(lists_reader)]
 SystemReader = Annotated[PlatformContext, Depends(system_reader)]
 MasterDataAdmin = Annotated[PlatformContext, Depends(master_data_admin)]
 MasterDataAdminWrite = Annotated[PlatformContext, Depends(master_data_admin_write)]

@@ -1,6 +1,6 @@
 # ADR-0057: A view-only system administration area
 
-- Status: **Accepted**. The owner approved the plan on 1 January 2027 and the drawings on 2 January 2027. Steps 1 to 3 are built (see below); step 4, Suggestion lists, is not
+- Status: **Accepted**. The owner approved the plan on 1 January 2027 and the drawings on 2 January 2027. All four steps are built (see below)
 - Date: 2027-01-01
 - Extends: ADR-0028 §7–§8 (platform capabilities, no access to family trees)
 - Relates to: ADR-0002 (row-level security), ADR-0006 (authorisation), ADR-0033 (audit retention), ADR-0054 (consent)
@@ -141,3 +141,15 @@ family size and how many members of a family sign in. Overview shows them; `GET 
 - **Days a person came** = accounts used on each day, added up over 30 days, divided by the accounts used in those 30 days.
   It needs 30 daily counts, so no diary of anyone's visits is kept.
 - Not chosen: page-by-page analytics or a third-party service (ADR-0032 rejects both), and logins per named family.
+
+## As built: step 4, Suggestion lists
+
+- `GET /admin/system/lists` and `/lists/{key}`, in `sysadmin/lists.py`; screens `/admin/master-data` and `/admin/master-data/{key}`.
+  This is increment 2 of [ADR-0028](0028-super-admin-master-data-console.md) without `authority`: that column comes with editing.
+  Until then every list is changed only by a new version of the app, and the screen says so.
+- **Either permission opens them** (section 2), each under its own switch. A holder of `master_data.admin` alone sees this one screen;
+  every other address of the area answers 404 to them.
+- Only `vocabulary` and `vocabulary_term` are read. Words a family added or offered are family data: not shown, not counted.
+- Words "not reviewed yet" are suggested to families too, and the screen says that.
+- A list is sent whole (162 words in the longest), so searching by English, Hindi or another spelling happens in the browser.
+- Looking at a list is not recorded: any signed-in person can already read these words.
