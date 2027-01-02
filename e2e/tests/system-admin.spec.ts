@@ -103,15 +103,22 @@ test("a system administrator sees structure and counts, masked accounts, and no 
   await expect(page.getByText(email)).toHaveCount(0);
   expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations.map((v) => v.id)).toEqual([]);
 
+  // the suggestion lists, to look at only
+  await page.getByRole("link", { name: "Suggestion lists", exact: true }).click();
+  await page.getByRole("link", { name: "Gotra", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Search these words" }).fill("कश्यप");
+  await expect(page.getByRole("table", { name: "Words" }).getByRole("row", { name: /Kashyapa/ })).toBeVisible();
+  expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations.map((v) => v.id)).toEqual([]);
+
   // a reference table can be searched; on a phone nothing scrolls sideways
   await page.goto("/admin/data/geo_unit?tab=rows");
   await expect(page.getByRole("searchbox", { name: "Search these rows" })).toBeVisible();
-  for (const url of ["/admin/data", "/admin/data/app_user", "/admin/data/app_user?tab=rows", "/admin/data/geo_unit?tab=rows", "/admin/activity", "/admin/overview", "/admin/health"]) {
+  for (const url of ["/admin/data", "/admin/data/app_user", "/admin/data/app_user?tab=rows", "/admin/data/geo_unit?tab=rows", "/admin/activity", "/admin/overview", "/admin/health", "/admin/master-data", "/admin/master-data/mother_tongue"]) {
     await page.setViewportSize({ width: 360, height: 780 });
     await page.goto(url);
     await expect(page.getByRole("table").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   }
-  await page.getByRole("button", { name: /System health$/ }).click();
+  await page.getByRole("button", { name: /Suggestion lists$/ }).click();
   await expect(page.getByRole("link", { name: "Back to my families" })).toBeVisible();
 });

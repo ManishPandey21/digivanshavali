@@ -50,6 +50,8 @@ With the application's own URL the commands stop with "permission denied"; that 
   rely on the server's alarm for them.
 - **Reach** (on Overview): accounts and sign-ins are live; family averages come from the daily `count-tables` job. Visitors stay
   “Not counted” until `VSH_VISITOR_STATS_ENABLED=true`, which needs the conditions of ADR-0032 first.
+- **Suggestion lists** shows the common words, their status and source. It changes nothing. A holder of `master_data.admin` sees
+  only this screen, once `VSH_MASTERDATA_CONSOLE_ENABLED=true`.
 - **Activity** lists who opened the area, rows or an account, and who was given or lost the permission.
 - Row counts come from a daily job. To fill them at once: `python -m app.cli.maintenance count-tables`.
 - To close it for everyone, set the switch to `false` and restart the API.

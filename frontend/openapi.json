@@ -23005,6 +23005,70 @@
     }
    }
   },
+  "/api/v1/admin/system/lists": {
+   "get": {
+    "tags": [
+     "system-admin"
+    ],
+    "summary": "Suggestion Lists",
+    "description": "Every common suggestion list with its number of terms. Nothing a family added is counted.",
+    "operationId": "suggestion_lists_api_v1_admin_system_lists_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListsOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/system/lists/{key}": {
+   "get": {
+    "tags": [
+     "system-admin"
+    ],
+    "summary": "Suggestion List",
+    "operationId": "suggestion_list_api_v1_admin_system_lists__key__get",
+    "parameters": [
+     {
+      "name": "key",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Key"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListDetailOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -37611,6 +37675,250 @@
      "state"
     ],
     "title": "LinkCheckOut"
+   },
+   "ListDetailOut": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "licence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Licence"
+     },
+     "allows_custom": {
+      "type": "boolean",
+      "title": "Allows Custom"
+     },
+     "reviewed": {
+      "type": "integer",
+      "title": "Reviewed"
+     },
+     "draft": {
+      "type": "integer",
+      "title": "Draft"
+     },
+     "retired": {
+      "type": "integer",
+      "title": "Retired"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     },
+     "suggestions_on": {
+      "type": "boolean",
+      "title": "Suggestions On"
+     },
+     "terms": {
+      "items": {
+       "$ref": "#/components/schemas/ListTermOut"
+      },
+      "type": "array",
+      "title": "Terms"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "description",
+     "version",
+     "source",
+     "licence",
+     "allows_custom",
+     "reviewed",
+     "draft",
+     "retired",
+     "updated_at",
+     "suggestions_on",
+     "terms"
+    ],
+    "title": "ListDetailOut"
+   },
+   "ListOut": {
+    "properties": {
+     "key": {
+      "type": "string",
+      "title": "Key"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "version": {
+      "type": "integer",
+      "title": "Version"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     },
+     "licence": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Licence"
+     },
+     "allows_custom": {
+      "type": "boolean",
+      "title": "Allows Custom"
+     },
+     "reviewed": {
+      "type": "integer",
+      "title": "Reviewed"
+     },
+     "draft": {
+      "type": "integer",
+      "title": "Draft"
+     },
+     "retired": {
+      "type": "integer",
+      "title": "Retired"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Updated At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "key",
+     "description",
+     "version",
+     "source",
+     "licence",
+     "allows_custom",
+     "reviewed",
+     "draft",
+     "retired",
+     "updated_at"
+    ],
+    "title": "ListOut",
+    "description": "One suggestion list: public reference data, nothing of a family."
+   },
+   "ListTermOut": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "labels": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object",
+      "title": "Labels"
+     },
+     "aliases": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Aliases"
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "draft",
+       "reviewed",
+       "retired"
+      ],
+      "title": "Status"
+     }
+    },
+    "type": "object",
+    "required": [
+     "code",
+     "labels",
+     "aliases",
+     "parent",
+     "source_url",
+     "status"
+    ],
+    "title": "ListTermOut"
+   },
+   "ListsOut": {
+    "properties": {
+     "suggestions_on": {
+      "type": "boolean",
+      "title": "Suggestions On"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ListOut"
+      },
+      "type": "array",
+      "title": "Items"
+     }
+    },
+    "type": "object",
+    "required": [
+     "suggestions_on",
+     "items"
+    ],
+    "title": "ListsOut"
    },
    "LocationPrecision": {
     "type": "string",

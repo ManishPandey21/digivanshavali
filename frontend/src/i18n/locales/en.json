@@ -7064,6 +7064,71 @@
       },
       "familyNote": "Averages are shown from 10 families on, so that none can be worked out. Days are shown after 30 days of counting.",
       "percent": "{{n}}%"
+    },
+    "lists": {
+      "title": "Suggestion lists",
+      "hint": "{{total}} lists of words the app suggests while a family types. Nobody has to choose a suggested word unless the last column says No.",
+      "offNote": "Suggestions are switched off, so nobody sees these lists now.",
+      "ownNote": "Words that families added for themselves are not shown or counted here.",
+      "head": {
+        "list": "List",
+        "terms": "Words in use",
+        "reviewed": "Reviewed",
+        "retired": "No longer suggested",
+        "own": "Families may add"
+      },
+      "empty": "None yet",
+      "back": "All suggestion lists",
+      "unknown": "There is no list with this name",
+      "about": "About this list",
+      "source": "Source",
+      "licence": "Licence",
+      "version": "Version",
+      "versionOf": "{{n}}, loaded on {{date}}",
+      "own": "May families add their own words?",
+      "change": "How it is changed",
+      "changeText": "Only with a new version of the app. It cannot be edited here.",
+      "words": "Words",
+      "search": "Search these words",
+      "searchHint": "English, Hindi or another spelling",
+      "status": "Status",
+      "found": "{{n}} of {{total}} words",
+      "noWords": "This list is empty",
+      "noWordsHint": "Families write their own words here. Nothing is suggested yet.",
+      "none": "No word matches",
+      "noneHint": "Check the spelling, or show all the words.",
+      "showAll": "Show all words",
+      "term": {
+        "en": "English",
+        "hi": "Hindi",
+        "aliases": "Other spellings",
+        "parent": "Linked to",
+        "source": "Source",
+        "missing": "Missing",
+        "open": "Open source"
+      },
+      "states": {
+        "draft": "Not reviewed yet",
+        "reviewed": "Reviewed",
+        "retired": "No longer suggested"
+      },
+      "draftNote": "Words that are not reviewed yet are suggested to families too.",
+      "names": {
+        "community": "Community",
+        "devak": "Devak",
+        "gotra": "Gotra",
+        "government_category": "Government category",
+        "honorific": "Honorific before a name",
+        "kula": "Kul (clan)",
+        "kuladevata": "Kuladevata",
+        "kuladevi": "Kuladevi",
+        "language": "Language",
+        "mother_tongue": "Mother tongue",
+        "occupation": "Occupation",
+        "pravara": "Pravara",
+        "sub_community": "Sub-community",
+        "vansha": "Vansh (lineage)"
+      }
     }
   }
 }

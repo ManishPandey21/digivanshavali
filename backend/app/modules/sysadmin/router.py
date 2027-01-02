@@ -2,7 +2,8 @@
 looks up an account, so that the email address stays out of URLs and logs.
 
 Every handler depends on ``SystemReader``: 404 without ``system.read`` or while the area is switched
-off, 403 ``admin_mfa_required`` without a recent sign-in with password and authenticator code.
+off, 403 ``admin_mfa_required`` without a recent sign-in with password and authenticator code. The
+suggestion lists alone are open to a holder of ``master_data.admin`` too (``ListsReader``).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.api.deps import SystemReader
+from app.api.deps import ListsReader, SystemReader
 from app.api.schemas import Page
 from app.authz import platform
 from app.core import audit
@@ -21,12 +22,14 @@ from app.core.config import get_settings
 from app.core.errors import NotFound
 from app.core.ratelimit import enforce
 from app.modules.identity.schemas import EmailIn
-from app.modules.sysadmin import health, people, reach, service
+from app.modules.sysadmin import health, lists, people, reach, service
 from app.modules.sysadmin.schemas import (
     AccountOut,
     ActivityPageOut,
     Cell,
     HealthOut,
+    ListDetailOut,
+    ListsOut,
     ReachOut,
     SystemSessionOut,
     TableDetailOut,
@@ -127,3 +130,14 @@ def system_health(ctx: SystemReader) -> HealthOut:
 def system_reach(ctx: SystemReader) -> ReachOut:
     """Visitors, new accounts, how often people come back, and averages over all families."""
     return reach.reach(ctx.db)
+
+
+@router.get("/lists", response_model=ListsOut)
+def suggestion_lists(ctx: ListsReader) -> ListsOut:
+    """Every common suggestion list with its number of terms. Nothing a family added is counted."""
+    return lists.all_lists(ctx.db)
+
+
+@router.get("/lists/{key}", response_model=ListDetailOut)
+def suggestion_list(key: str, ctx: ListsReader) -> ListDetailOut:
+    return lists.one_list(ctx.db, key)

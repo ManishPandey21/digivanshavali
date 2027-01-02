@@ -35,9 +35,11 @@ from app.models import (
     UsageCount,
     User,
     UserSession,
+    VocabularyTerm,
 )
 from app.models.enums import NotificationChannel
 from app.models.rls import READ_ONLY_TABLES, RLS_TABLES
+from app.modules.masterdata.loader import load_packs
 from app.modules.notifications import channels
 from app.modules.platform import service as grants
 from app.modules.render import films
@@ -49,6 +51,14 @@ from tests.test_platform_capability import ALLOWED_APP_MODULES, _email, enrol_mf
 P = "/admin/system"
 ROOT = Path(__file__).resolve().parents[1]
 ALL_TABLES = set(Base.metadata.tables)
+
+
+@pytest.fixture(autouse=True)
+def suggestion_packs() -> None:
+    """The suggestion lists as the loader puts them there; every other test clears the tables."""
+    with owner_session() as db:
+        load_packs(db)
+        db.commit()
 
 
 @pytest.fixture
@@ -77,6 +87,10 @@ def routes() -> list[tuple[str, str]]:
     return [(m.upper(), p) for p, ops in paths.items() if p.startswith("/api/v1" + P) for m in ops]
 
 
+# also open to a holder of master_data.admin
+LISTS = (f"{P}/lists", f"{P}/lists/gotra")
+
+
 def every_url() -> list[str]:
     return [
         f"{P}/session",
@@ -86,6 +100,7 @@ def every_url() -> list[str]:
         f"{P}/activity",
         f"{P}/health",
         f"{P}/reach",
+        *LISTS,
     ]
 
 
@@ -121,7 +136,14 @@ def test_the_two_permissions_do_not_open_each_others_area(
     area_on: None, make_client: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(get_settings(), "masterdata_console_enabled", True)
-    assert codes(admin(make_client, PlatformCapability.MASTER_DATA_ADMIN)) == {404}
+    lists_only = admin(make_client, PlatformCapability.MASTER_DATA_ADMIN)
+    assert lists_only.user is not None
+    assert {lists_only.get(u).status_code for u in every_url() if u not in LISTS} == {404}
+    assert look_up(lists_only, lists_only.user["email"]).status_code == 404
+    assert {lists_only.get(u).status_code for u in LISTS} == {200}  # ADR-0057 §2
+    monkeypatch.setattr(get_settings(), "masterdata_console_enabled", False)
+    assert {lists_only.get(u).status_code for u in LISTS} == {404}  # each area has its own switch
+    monkeypatch.setattr(get_settings(), "masterdata_console_enabled", True)
     system = admin(make_client)
     assert system.get("/admin/master-data/session").status_code == 404
     assert codes(system) == {200}
@@ -905,6 +927,50 @@ def test_visitors_are_read_as_totals_and_never_as_a_false_zero(
     monkeypatch.setattr(get_settings(), "redis_url", "redis://127.0.0.1:1/0")
     got = reach_of(c)
     assert got["visitors_counted"] is True and got["visitors"]["month"] is None
+
+
+# ------------------------------------------------------------------ suggestion lists
+def test_the_lists_show_terms_and_status_but_nothing_a_family_added(
+    area_on: None, make_client: Any, owner: ApiClient, tree: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = owner.post(f"/trees/{tree['id']}/vocabularies/gotra/terms", json={"label": "Ramdhari own gotra"})
+    assert r.status_code in (200, 201), r.text
+    with owner_session() as db:
+        db.add(VocabularyTerm(vocabulary_key="gotra", code="zz_old", labels={"en": "Old"}, status="retired"))
+        db.add(VocabularyTerm(vocabulary_key="gotra", code="zz_ok", labels={"en": "Ok"}, status="reviewed"))
+        db.commit()
+    c = admin(make_client)
+    try:
+        got = c.get(f"{P}/lists").json()
+        gotra = next(x for x in got["items"] if x["key"] == "gotra")
+        r = c.get(f"{P}/lists/gotra")
+        one = r.json()
+        assert got["suggestions_on"] is True and one["suggestions_on"] is True
+        assert gotra["retired"] == 1 and gotra["reviewed"] >= 1
+        assert len(one["terms"]) == gotra["reviewed"] + gotra["draft"] + gotra["retired"]
+        kashyapa = next(t for t in one["terms"] if t["code"] == "kashyapa")
+        assert kashyapa["labels"]["hi"] == "कश्यप" and "Kashyap" in kashyapa["aliases"]
+        assert set(kashyapa) == {"code", "labels", "aliases", "parent", "source_url", "status"}
+        assert "Ramdhari" not in r.text
+        assert c.get(f"{P}/lists/no-such-list").status_code == 404
+        # with suggestions switched off the administrator still sees the lists, and that they are off
+        monkeypatch.setattr(get_settings(), "masterdata_enabled", False)
+        assert c.get(f"{P}/lists").json()["suggestions_on"] is False
+    finally:
+        with owner_session() as db:
+            db.execute(text("DELETE FROM vocabulary_term WHERE code IN ('zz_old', 'zz_ok')"))
+            db.commit()
+
+
+def test_a_list_holder_needs_two_steps_too(make_client: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "masterdata_console_enabled", True)
+    c = admin(make_client, PlatformCapability.MASTER_DATA_ADMIN)
+    with owner_session() as db:
+        db.execute(update(UserSession).values(mfa_verified_at=None))
+        db.commit()
+    for url in LISTS:
+        r = c.get(url)
+        assert r.status_code == 403 and r.json()["error"]["code"] == "admin_mfa_required"
 
 
 # ------------------------------------------------------------------ boundaries

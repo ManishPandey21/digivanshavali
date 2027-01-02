@@ -53,6 +53,10 @@ const reach = {
   families: { people: 23.4, members: 3.1, active_members: 1.2, shared_percent: 41, visited_percent: 55 },
   families_counted_on: "2027-01-02",
 };
+const list = (key: string, more = {}) => ({ key, description: "", version: 2, source: "Community-reported seed list", licence: "CC0-1.0", allows_custom: true, reviewed: 1, draft: 2, retired: 1, updated_at: "2027-01-01T00:00:00Z", ...more });
+const lists = { suggestions_on: true, items: [list("gotra"), list("kuladevi", { reviewed: 0, draft: 0, retired: 0 }), list("new_list")] };
+const term = (code: string, en: string, hi: string | null, status: string, aliases: string[] = []) => ({ code, labels: hi ? { en, hi } : { en }, aliases, parent: null, source_url: null, status });
+const gotra = { ...list("gotra"), suggestions_on: true, terms: [term("kashyapa", "Kashyapa", "कश्यप", "reviewed", ["Kashyap"]), term("bharadvaja", "Bharadvaja", "भारद्वाज", "draft"), term("atri", "Atri", null, "draft"), term("old", "Old", null, "retired")] };
 const refused = (code: string, status: number) => jsonResponse({ error: { code, message: "No", details: null } }, status);
 
 function open(route: string, over: Record<string, () => Response> = {}) {
@@ -234,6 +238,45 @@ describe("system administration", () => {
     const before = calls.filter((c) => c.endsWith("/health")).length;
     await userEvent.click(screen.getByRole("button", { name: "Check again" }));
     await waitFor(() => expect(calls.filter((c) => c.endsWith("/health")).length).toBe(before + 1));
+  });
+
+  it("lists the suggestion lists and their number of words", async () => {
+    open("/admin/master-data", { "/admin/system/lists": () => jsonResponse(lists) });
+    const grid = await screen.findByRole("table", { name: "Suggestion lists" });
+    expect(within(grid).getByRole("link", { name: "Gotra" }).closest("tr")).toHaveTextContent(/3.*1.*1.*Yes/);
+    expect(within(grid).getByRole("link", { name: "Kuladevi" }).closest("tr")).toHaveTextContent("None yet");
+    expect(within(grid).getByRole("link", { name: "new_list" })).toBeInTheDocument();
+  });
+
+  it("shows one list, finds a word by any spelling, and offers no way to change it", async () => {
+    open("/admin/master-data/gotra", { "/admin/system/lists/gotra": () => jsonResponse(gotra) });
+    const words = () => screen.getByRole("table", { name: "Words" });
+    await screen.findByText("4 of 4 words");
+    expect(within(words()).getByText("Atri").closest("tr")).toHaveTextContent(/Missing.*Not reviewed yet/);
+    expect(screen.getByText("Community-reported seed list")).toBeInTheDocument();
+    const box = screen.getByRole("searchbox", { name: "Search these words" });
+    await userEvent.type(box, "कश्यप");
+    await screen.findByText("1 of 4 words");
+    await userEvent.clear(box);
+    await userEvent.type(box, "kashyap");
+    await screen.findByText("1 of 4 words");
+    await userEvent.clear(box);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Status" }), "No longer suggested");
+    await screen.findByText("1 of 4 words");
+    expect(within(words()).getByText("Old")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /add|edit|save|delete|retire/i })).not.toBeInTheDocument();
+  });
+
+  it("gives a holder of the master-data permission alone the lists and nothing else", async () => {
+    const calls = open("/admin", {
+      "/auth/me": () => jsonResponse({ ...me, platform_capabilities: ["master_data.admin"] }),
+      "/admin/master-data/session": () => jsonResponse({}),
+      "/admin/system/session": () => refused("not_found", 404),
+      "/admin/system/lists": () => jsonResponse(lists),
+    });
+    expect(await screen.findByRole("table", { name: "Suggestion lists" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Accounts" })).not.toBeInTheDocument();
+    expect(calls.some((c) => /\/(tables|health|reach)/.test(c))).toBe(false);
   });
 
   it("speaks Hindi", async () => {

@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Activity, ArrowLeft, Eye, Gauge, History, Menu, Table2, User } from "lucide-react";
+import { Activity, ArrowLeft, Eye, Gauge, History, ListChecks, Menu, Table2, User } from "lucide-react";
 import { ApiError } from "../../api/client";
 import { useLogout, useMe } from "../../api/hooks/auth";
 import { useSystemSession } from "../../api/hooks/sysadmin";
@@ -12,12 +12,14 @@ import { ErrorBoundary } from "../../components/ui/ErrorBoundary";
 import { ErrorAlert, PageSkeleton } from "../../components/ui/feedback";
 import { NotFoundPage } from "../public/NotFoundPage";
 
-/** Only screens that exist are listed; the rest of ADR-0057 adds its own line when it is built. */
+const LISTS = "/admin/master-data";
+/** Every screen of ADR-0057. */
 const SCREENS = [
   { to: "/admin/overview", label: "sysadmin.overview.title", icon: Gauge },
   { to: "/admin/data", label: "sysadmin.data", icon: Table2 },
   { to: "/admin/accounts", label: "sysadmin.accounts.title", icon: User },
   { to: "/admin/health", label: "sysadmin.health.title", icon: Activity },
+  { to: LISTS, label: "sysadmin.lists.title", icon: ListChecks },
   { to: "/admin/activity", label: "sysadmin.activity.title", icon: History },
 ] as const;
 
@@ -71,6 +73,9 @@ export function AdminShell() {
   if (session.error instanceof ApiError && session.error.status === 404) return <NotFoundPage />;
   if (session.isPending) return <div className="mx-auto max-w-6xl px-4 py-6"><PageSkeleton /></div>;
 
+  // a holder of the master-data permission alone has one screen here
+  if (session.listsOnly && !pathname.startsWith(LISTS)) return <Navigate to={LISTS} replace />;
+  const screens = session.listsOnly ? SCREENS.filter((s) => s.to === LISTS) : SCREENS;
   const here = SCREENS.find((s) => pathname.startsWith(s.to)) ?? SCREENS[0];
   const item = "flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2";
   return (
@@ -84,7 +89,7 @@ export function AdminShell() {
             {t("sysadmin.area")}
           </p>
           <ul className="space-y-0.5">
-            {SCREENS.map(({ to, label, icon: Icon }) => (
+            {screens.map(({ to, label, icon: Icon }) => (
               <li key={to}>
                 <NavLink to={to} className={({ isActive }) => `${item} ${isActive ? "bg-parchment font-semibold text-kumkum-800" : "hover:bg-cocoa-soft"}`}>
                   <Icon className="size-5 shrink-0" aria-hidden />
