@@ -41,6 +41,18 @@ const health = {
     part("sms", "off", { failed: null }),
   ],
 };
+const span = (total: number | null, month: number | null, week: number | null) => ({ total, month, week });
+const reach = {
+  visitors_counted: false,
+  visitors: span(null, null, null),
+  new_accounts: span(1284, 96, 21),
+  active_accounts: span(null, 410, 180),
+  returning_accounts: span(null, 330, 165),
+  sign_ins: span(null, 900, 240),
+  days_per_person: null,
+  families: { people: 23.4, members: 3.1, active_members: 1.2, shared_percent: 41, visited_percent: 55 },
+  families_counted_on: "2027-01-02",
+};
 const refused = (code: string, status: number) => jsonResponse({ error: { code, message: "No", details: null } }, status);
 
 function open(route: string, over: Record<string, () => Response> = {}) {
@@ -183,19 +195,30 @@ describe("system administration", () => {
   });
 
   it("opens on what is wrong, and the totals", async () => {
-    open("/admin", { "/admin/system/health": () => jsonResponse(health) });
+    open("/admin", { "/admin/system/health": () => jsonResponse(health), "/admin/system/reach": () => jsonResponse(reach) });
     expect(await screen.findByText("Email: Problem")).toBeInTheDocument();
     expect(screen.getByText("The last attempt failed. Failed in 24 hours: 4.")).toBeInTheDocument();
     expect(screen.getByText("Films and pictures: Needs a look")).toBeInTheDocument();
     expect(screen.queryByText("No problems found")).not.toBeInTheDocument();
     expect(screen.getByText("Not measured, so not included: Backups.")).toBeInTheDocument();
     const totals = await screen.findByRole("table", { name: "Totals" });
-    expect(within(totals).getByText("Accounts").closest("tr")).toHaveTextContent("1,284");
     expect(within(totals).getByText("People in families").closest("tr")).toHaveTextContent("Not available");
   });
 
+  it("shows visitors, new accounts and how families use it", async () => {
+    open("/admin/overview", { "/admin/system/health": () => jsonResponse(health), "/admin/system/reach": () => jsonResponse(reach) });
+    const grid = await screen.findByRole("table", { name: "Reach" });
+    expect(within(grid).getByText("New accounts").closest("tr")).toHaveTextContent(/1,284.*96.*21/);
+    expect(within(grid).getByText("Visitors to the home page").closest("tr")).toHaveTextContent("Not counted");
+    expect(screen.getByText(/Visitors are not counted yet/)).toBeInTheDocument();
+    const families = screen.getByRole("table", { name: "How families use it" });
+    expect(within(families).getByText("People in a family tree").closest("tr")).toHaveTextContent("23.4");
+    expect(within(families).getByText("Families with 2 or more members").closest("tr")).toHaveTextContent("41%");
+    expect(within(families).getByText(/Days a person came/).closest("tr")).toHaveTextContent("Not available");
+  });
+
   it("says that nothing is wrong, and names what nobody measures", async () => {
-    open("/admin/overview", { "/admin/system/health": () => jsonResponse({ ...health, parts: health.parts.slice(2) }) });
+    open("/admin/overview", { "/admin/system/health": () => jsonResponse({ ...health, parts: health.parts.slice(2) }), "/admin/system/reach": () => jsonResponse(reach) });
     expect(await screen.findByText("No problems found")).toBeInTheDocument();
     expect(screen.getByText("Not measured, so not included: Backups.")).toBeInTheDocument();
   });

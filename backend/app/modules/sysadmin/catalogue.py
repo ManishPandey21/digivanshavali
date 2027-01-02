@@ -68,6 +68,7 @@ GROUPS: dict[str, Group] = {
     ),
     "audit_event": Group.AUDIT,
     "platform_table_count": Group.AUDIT,
+    "platform_usage_count": Group.AUDIT,
 }
 
 

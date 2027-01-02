@@ -65,3 +65,7 @@ export type HealthPart = components["schemas"]["PartOut"];
 /** How every part of the system is doing now; asked again each time the page is opened. */
 export const useSystemHealth = () =>
   useQuery({ queryKey: ["sysadmin", "health"], queryFn: ({ signal }) => api.get<components["schemas"]["HealthOut"]>("/admin/system/health", undefined, signal), staleTime: 0, retry });
+
+export type Reach = components["schemas"]["ReachOut"];
+export const useReach = () =>
+  useQuery({ queryKey: ["sysadmin", "reach"], queryFn: ({ signal }) => api.get<Reach>("/admin/system/reach", undefined, signal), retry });

@@ -22983,6 +22983,28 @@
     }
    }
   },
+  "/api/v1/admin/system/reach": {
+   "get": {
+    "tags": [
+     "system-admin"
+    ],
+    "summary": "System Reach",
+    "description": "Visitors, new accounts, how often people come back, and averages over all families.",
+    "operationId": "system_reach_api_v1_admin_system_reach_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReachOut"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/health": {
    "get": {
     "tags": [
@@ -33646,6 +33668,75 @@
      "state"
     ],
     "title": "FamilyPermissionRow"
+   },
+   "FamilyUseOut": {
+    "properties": {
+     "people": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "People"
+     },
+     "members": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Members"
+     },
+     "active_members": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active Members"
+     },
+     "shared_percent": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shared Percent"
+     },
+     "visited_percent": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Visited Percent"
+     }
+    },
+    "type": "object",
+    "required": [
+     "people",
+     "members",
+     "active_members",
+     "shared_percent",
+     "visited_percent"
+    ],
+    "title": "FamilyUseOut",
+    "description": "Averages over all families, never about one. None below 10 families."
    },
    "FeedIn": {
     "properties": {
@@ -46918,6 +47009,68 @@
     ],
     "title": "QuestionSuggestion"
    },
+   "ReachOut": {
+    "properties": {
+     "visitors_counted": {
+      "type": "boolean",
+      "title": "Visitors Counted"
+     },
+     "visitors": {
+      "$ref": "#/components/schemas/SpanOut"
+     },
+     "new_accounts": {
+      "$ref": "#/components/schemas/SpanOut"
+     },
+     "active_accounts": {
+      "$ref": "#/components/schemas/SpanOut"
+     },
+     "returning_accounts": {
+      "$ref": "#/components/schemas/SpanOut"
+     },
+     "sign_ins": {
+      "$ref": "#/components/schemas/SpanOut"
+     },
+     "days_per_person": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days Per Person"
+     },
+     "families": {
+      "$ref": "#/components/schemas/FamilyUseOut"
+     },
+     "families_counted_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Families Counted On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "visitors_counted",
+     "visitors",
+     "new_accounts",
+     "active_accounts",
+     "returning_accounts",
+     "sign_ins",
+     "days_per_person",
+     "families",
+     "families_counted_on"
+    ],
+    "title": "ReachOut"
+   },
    "RecentPhoto": {
     "properties": {
      "document_id": {
@@ -51363,6 +51516,51 @@
     },
     "type": "object",
     "title": "SourceUpdate"
+   },
+   "SpanOut": {
+    "properties": {
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     },
+     "month": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Month"
+     },
+     "week": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Week"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total",
+     "month",
+     "week"
+    ],
+    "title": "SpanOut",
+    "description": "One figure over three spans; None where it is not known."
    },
    "StagedPersonPreview": {
     "properties": {

@@ -5717,6 +5717,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/system/reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System Reach
+         * @description Visitors, new accounts, how often people come back, and averages over all families.
+         */
+        get: operations["system_reach_api_v1_admin_system_reach_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -9005,6 +9025,22 @@ export interface components {
              * @enum {string}
              */
             state: "own" | "recorded" | "given" | "waiting" | "asked" | "missing";
+        };
+        /**
+         * FamilyUseOut
+         * @description Averages over all families, never about one. None below 10 families.
+         */
+        FamilyUseOut: {
+            /** People */
+            people: number | null;
+            /** Members */
+            members: number | null;
+            /** Active Members */
+            active_members: number | null;
+            /** Shared Percent */
+            shared_percent: number | null;
+            /** Visited Percent */
+            visited_percent: number | null;
         };
         /** FeedIn */
         FeedIn: {
@@ -13197,6 +13233,21 @@ export interface components {
              */
             about_recipient?: boolean;
         };
+        /** ReachOut */
+        ReachOut: {
+            /** Visitors Counted */
+            visitors_counted: boolean;
+            visitors: components["schemas"]["SpanOut"];
+            new_accounts: components["schemas"]["SpanOut"];
+            active_accounts: components["schemas"]["SpanOut"];
+            returning_accounts: components["schemas"]["SpanOut"];
+            sign_ins: components["schemas"]["SpanOut"];
+            /** Days Per Person */
+            days_per_person: number | null;
+            families: components["schemas"]["FamilyUseOut"];
+            /** Families Counted On */
+            families_counted_on: string | null;
+        };
         /** RecentPhoto */
         RecentPhoto: {
             /**
@@ -14680,6 +14731,18 @@ export interface components {
             notes?: string | null;
             tradition?: components["schemas"]["TraditionIn"] | null;
             privacy_level?: components["schemas"]["PrivacyLevel"] | null;
+        };
+        /**
+         * SpanOut
+         * @description One figure over three spans; None where it is not known.
+         */
+        SpanOut: {
+            /** Total */
+            total: number | null;
+            /** Month */
+            month: number | null;
+            /** Week */
+            week: number | null;
         };
         /** StagedPersonPreview */
         StagedPersonPreview: {
@@ -29089,6 +29152,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+        };
+    };
+    system_reach_api_v1_admin_system_reach_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReachOut"];
                 };
             };
         };

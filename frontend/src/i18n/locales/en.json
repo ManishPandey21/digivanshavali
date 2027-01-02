@@ -4855,7 +4855,7 @@
         "title": "Anonymous visitor count",
         "points": {
           "what": "We may show how many different browsers visited in the last 30 days. This is switched off unless we turn it on, and is shown on the home page only while it is on.",
-          "how": "When it is on, your browser gets a random code in the vsh_impact_visitor cookie. It contains nothing about you and is never linked to your account. Only a scrambled form of it is added to a daily count that cannot list or return individual visitors. Those counts are deleted after 35 days.",
+          "how": "When it is on, your browser gets a random code in the vsh_impact_visitor cookie. It contains nothing about you and is never linked to your account. Only a scrambled form of it is added to a daily count that cannot list or return individual visitors. Those counts are deleted after 35 days; only a running total of browsers remains.",
           "signals": "If your browser sends Global Privacy Control or Do Not Track, you are not counted and get no cookie. You can also delete the cookie at any time.",
           "estimate": "The number is an estimate of browsers, not people: different devices, private windows and cleared cookies count separately."
         }
@@ -6848,7 +6848,8 @@
       "user_phone": "Phone numbers used to sign in",
       "user_session": "Signed-in devices",
       "vocabulary": "Suggestion lists",
-      "vocabulary_term": "Entries in suggestion lists"
+      "vocabulary_term": "Entries in suggestion lists",
+      "platform_usage_count": "Daily sums of how families use the app"
     },
     "accounts": {
       "title": "Accounts",
@@ -7017,12 +7018,52 @@
       "totals": "Totals",
       "what": "What",
       "total": "Total",
-      "app_user": "Accounts",
       "tree": "Families",
       "person": "People in families",
       "document": "Documents and photos",
       "render_usage": "Films and pictures asked for",
-      "note": "Closed accounts and deleted records are included until they are erased."
+      "note": "Deleted records are included until they are erased."
+    },
+    "reach": {
+      "title": "Reach",
+      "head": {
+        "what": "What",
+        "total": "Till date",
+        "month": "Last 30 days",
+        "week": "Last 7 days"
+      },
+      "rows": {
+        "visitors": "Visitors to the home page",
+        "new_accounts": "New accounts",
+        "active_accounts": "People who used their account",
+        "returning_accounts": "Of these, people who came back",
+        "sign_ins": "Sign-ins"
+      },
+      "hints": {
+        "visitors": "Different browsers, not people. An estimate.",
+        "new_accounts": "With a confirmed address or phone number. Accounts closed later are included.",
+        "active_accounts": "Each person counts once.",
+        "returning_accounts": "Their account was opened before this period.",
+        "sign_ins": "People stay signed in for days, so visits are more than sign-ins."
+      },
+      "notKept": "Not kept",
+      "off": "Not counted",
+      "offNote": "Visitors are not counted yet. Counting needs the lawyer’s approval of the privacy notice, and then the operator switches it on. It starts from that day.",
+      "families": "How families use it",
+      "familyHead": {
+        "what": "Average over all families",
+        "value": "Figure"
+      },
+      "familyRows": {
+        "people": "People in a family tree",
+        "members": "Members with an account",
+        "active_members": "Members who used it in 30 days",
+        "shared_percent": "Families with 2 or more members",
+        "visited_percent": "Families used in 30 days",
+        "days_per_person": "Days a person came, of the last 30"
+      },
+      "familyNote": "Averages are shown from 10 families on, so that none can be worked out. Days are shown after 30 days of counting.",
+      "percent": "{{n}}%"
     }
   }
 }

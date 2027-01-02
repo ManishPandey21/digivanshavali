@@ -21,12 +21,13 @@ from app.core.config import get_settings
 from app.core.errors import NotFound
 from app.core.ratelimit import enforce
 from app.modules.identity.schemas import EmailIn
-from app.modules.sysadmin import health, people, service
+from app.modules.sysadmin import health, people, reach, service
 from app.modules.sysadmin.schemas import (
     AccountOut,
     ActivityPageOut,
     Cell,
     HealthOut,
+    ReachOut,
     SystemSessionOut,
     TableDetailOut,
     TableListOut,
@@ -120,3 +121,9 @@ def list_activity(
 def system_health(ctx: SystemReader) -> HealthOut:
     """Each part of the system: does it work, when last, what waits and why it failed in 24 hours."""
     return health.health(ctx.db)
+
+
+@router.get("/reach", response_model=ReachOut)
+def system_reach(ctx: SystemReader) -> ReachOut:
+    """Visitors, new accounts, how often people come back, and averages over all families."""
+    return reach.reach(ctx.db)

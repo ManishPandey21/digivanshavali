@@ -123,3 +123,21 @@ data and can change it. The privacy model promises that a platform administrator
   (`BackupFailed`, `BackupStale`) watches them.
 - An email that is tried four times counts as up to four failures. Waiting emails are not counted apart: they share the general queue.
 - If Redis loses its data, the record starts again as "not measured". The Prometheus counters and alarms are unchanged.
+
+## Amendment, 2 January 2027: Reach
+
+The owner asked to see visitors and new accounts (till date, month, week), how often people come back, the average
+family size and how many members of a family sign in. Overview shows them; `GET /admin/system/reach` serves them.
+
+- **Nothing new is recorded about a person.** New accounts, active accounts and sign-ins are counted from `app_user` and
+  `user_session`. "Month" and "week" are the last 30 and 7 days. Accounts are counted exactly: their rows are already open, masked.
+- **Visitors** use the counter of [ADR-0032](0032-landing-visitor-measurement-cookie.md), which stays off until its conditions are met
+  (notice reviewed, counsel's answer to Q20). Until then the screen says "Not counted", never 0. "Till date" is a new
+  plain number, `vsh:impact:total`: browsers counted for the first time. A browser returns as new after 90 days
+  without its cookie. Only browsers that open the home page are counted, and they are never linked to an account.
+- **Families** come from `platform_count_usage()`, a second argument-free `SECURITY DEFINER` function run by the same daily job.
+  It writes seven sums a day to `platform_usage_count`. The API gives averages and whole percentages only, from 10 families on,
+  so that none can be worked out. There is no figure for one family, no largest family and no list.
+- **Days a person came** = accounts used on each day, added up over 30 days, divided by the accounts used in those 30 days.
+  It needs 30 daily counts, so no diary of anyone's visits is kept.
+- Not chosen: page-by-page analytics or a third-party service (ADR-0032 rejects both), and logins per named family.

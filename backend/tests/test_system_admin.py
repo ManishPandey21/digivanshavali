@@ -32,6 +32,7 @@ from app.models import (
     ExternalIdentity,
     PlatformCapability,
     TableCount,
+    UsageCount,
     User,
     UserSession,
 )
@@ -84,6 +85,7 @@ def every_url() -> list[str]:
         f"{P}/tables/geo_unit/rows",
         f"{P}/activity",
         f"{P}/health",
+        f"{P}/reach",
     ]
 
 
@@ -268,18 +270,22 @@ def test_the_daily_count_sees_every_family_but_returns_no_row(tree: dict[str, An
         assert "platform_table_count" in READ_ONLY_TABLES
         with pytest.raises(Exception, match="permission denied"):
             c.execute(text("UPDATE platform_table_count SET row_count = 1"))
+    with get_engine().connect() as c, pytest.raises(Exception, match="permission denied"):
+        c.execute(text("UPDATE platform_usage_count SET amount = 1"))
 
 
-def test_the_count_function_is_not_open_to_everyone() -> None:
+@pytest.mark.parametrize("name", ["platform_count_tables", "platform_count_usage"])
+def test_the_count_function_is_not_open_to_everyone(name: str) -> None:
     with owner_session() as db:
         config, definer, public = db.execute(
             text(
                 "SELECT proconfig, prosecdef, has_function_privilege('public', oid, 'execute') FROM pg_proc "
-                "WHERE proname = 'platform_count_tables'"
-            )
+                "WHERE proname = :name"
+            ),
+            {"name": name},
         ).one()
         assert definer and public is False and config == ["search_path=pg_catalog, pg_temp"]
-        args = db.scalar(text("SELECT pronargs FROM pg_proc WHERE proname = 'platform_count_tables'"))
+        args = db.scalar(text("SELECT pronargs FROM pg_proc WHERE proname = :n"), {"n": name})
         assert args == 0
 
 
@@ -775,6 +781,130 @@ def test_work_done_for_families_reports_on_itself(
     films.record_failure("content_changed")  # the family changed it: not a fault
     known = events.outcomes()
     assert known is not None and known["films"].failed == {"worker_lost": 1, "other": 1}
+
+
+# ------------------------------------------------------------------ reach
+@pytest.fixture
+def usage(client: Any) -> Iterator[Any]:
+    """Set the daily usage sums of a day, as the counting function would."""
+
+    def put(day: dt.date, **amounts: int) -> None:
+        with owner_session() as db:
+            for measure, amount in amounts.items():
+                db.merge(UsageCount(day=day, measure=measure, amount=amount))
+            db.commit()
+
+    yield put
+    with owner_session() as db:
+        db.execute(text("DELETE FROM platform_usage_count"))
+        db.commit()
+
+
+def reach_of(c: ApiClient) -> dict[str, Any]:
+    r = c.get(f"{P}/reach")
+    assert r.status_code == 200, r.text
+    return dict(r.json())
+
+
+def test_new_and_returning_accounts_are_counted_by_week_and_month(area_on: None, make_client: Any) -> None:
+    c = admin(make_client)
+    before = reach_of(c)
+    now = dt.datetime.now(dt.UTC)
+    ages = {"a": (3, 1), "b": (20, 10), "c": (200, 2), "d": (200, 100)}  # days: opened, last seen
+    for key, (opened, seen) in ages.items():
+        email = _email()
+        make_client().register(name=key, email=email)
+        with owner_session() as db:
+            user = db.scalars(select(User).where(User.email == email)).one()
+            user.created_at = now - dt.timedelta(days=opened)
+            db.execute(
+                update(UserSession)
+                .where(UserSession.user_id == user.id)
+                .values(created_at=now - dt.timedelta(days=seen), last_seen_at=now - dt.timedelta(days=seen))
+            )
+            db.commit()
+    after = reach_of(c)
+
+    def grown(figure: str) -> list[int | None]:
+        spans = ("total", "month", "week")
+        return [None if after[figure][s] is None else after[figure][s] - before[figure][s] for s in spans]
+
+    assert grown("new_accounts") == [4, 2, 1]
+    assert grown("active_accounts") == [None, 3, 2]
+    assert grown("returning_accounts") == [None, 1, 1]
+    month, week = grown("sign_ins")[1:]
+    assert month is not None and week is not None and month > week > 0
+
+
+def test_family_averages_are_given_only_for_enough_families(
+    area_on: None, make_client: Any, usage: Any
+) -> None:
+    c = admin(make_client)
+    today = dt.datetime.now(dt.UTC).date()
+    sums = {"people": 120, "members": 30, "active_members": 15, "shared_families": 5, "visited_families": 8}
+    usage(today, families=9, **sums)
+    assert set(reach_of(c)["families"].values()) == {None}
+    usage(today, families=10, **sums)
+    got = reach_of(c)
+    assert got["families"] == {
+        "people": 12.0,
+        "members": 3.0,
+        "active_members": 1.5,
+        "shared_percent": 50,
+        "visited_percent": 80,
+    }
+    assert got["families_counted_on"] == today.isoformat()
+
+
+def test_days_per_person_waits_for_a_whole_month(area_on: None, make_client: Any, usage: Any) -> None:
+    c = admin(make_client)
+    today = dt.datetime.now(dt.UTC).date()
+    for i in range(29):
+        usage(today - dt.timedelta(days=i), accounts_in_a_day=10)
+    assert reach_of(c)["days_per_person"] is None
+    usage(today - dt.timedelta(days=29), accounts_in_a_day=10)
+    got = reach_of(c)
+    assert got["days_per_person"] == round(300 / got["active_accounts"]["month"], 1)
+
+
+def test_the_daily_count_sums_up_families_without_naming_one(
+    area_on: None, owner: ApiClient, tree: dict[str, Any], usage: Any
+) -> None:
+    def counted() -> dict[str, int]:
+        maintenance.main(["count-tables"])
+        with owner_session() as db:
+            rows = db.scalars(select(UsageCount)).all()
+            assert {type(r.amount) for r in rows} == {int}
+            return {r.measure: r.amount for r in rows}
+
+    first = counted()  # a family without people does not count
+    for given in ("Ram", "Sita"):
+        r = owner.post(f"/trees/{tree['id']}/people", json={"names": [{"given_name": given}]})
+        assert r.status_code == 201, r.text
+    then = counted()
+    grown = {k: then[k] - first[k] for k in then}
+    assert grown == {
+        "families": 1,
+        "people": 2,
+        "members": 1,
+        "active_members": 1,
+        "shared_families": 0,
+        "visited_families": 1,
+        "accounts_in_a_day": 0,
+    }
+
+
+def test_visitors_are_read_as_totals_and_never_as_a_false_zero(
+    area_on: None, make_client: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c = admin(make_client)
+    got = reach_of(c)
+    assert got["visitors_counted"] is False
+    assert got["visitors"] == {"total": None, "month": None, "week": None}
+    monkeypatch.setattr(get_settings(), "visitor_stats_enabled", True)
+    monkeypatch.setattr(get_settings(), "redis_url", "redis://127.0.0.1:1/0")
+    got = reach_of(c)
+    assert got["visitors_counted"] is True and got["visitors"]["month"] is None
 
 
 # ------------------------------------------------------------------ boundaries

@@ -152,3 +152,34 @@ class PartOut(ApiModel):
 class HealthOut(ApiModel):
     checked_at: dt.datetime
     parts: list[PartOut]
+
+
+class SpanOut(ApiModel):
+    """One figure over three spans; None where it is not known."""
+
+    total: int | None
+    month: int | None  # the last 30 days
+    week: int | None  # the last 7 days
+
+
+class FamilyUseOut(ApiModel):
+    """Averages over all families, never about one. None below 10 families."""
+
+    people: float | None
+    members: float | None
+    active_members: float | None
+    shared_percent: int | None
+    visited_percent: int | None
+
+
+class ReachOut(ApiModel):
+    visitors_counted: bool
+    visitors: SpanOut
+    new_accounts: SpanOut
+    active_accounts: SpanOut
+    returning_accounts: SpanOut
+    sign_ins: SpanOut
+    # on how many of the last 30 days an active person used the app; None until 30 days are counted
+    days_per_person: float | None
+    families: FamilyUseOut
+    families_counted_on: dt.date | None

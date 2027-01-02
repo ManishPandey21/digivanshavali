@@ -89,7 +89,9 @@ test("a system administrator sees structure and counts, masked accounts, and no 
   // is anything wrong, and is each part working: in words, with nobody's name
   await page.getByRole("link", { name: "Overview", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Is anything wrong?" })).toBeVisible();
-  await expect(page.getByRole("table", { name: "Totals" }).getByRole("row", { name: /^Accounts/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Totals" }).getByRole("row", { name: /^Families/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Reach" }).getByRole("row", { name: /^New accounts.*[1-9]/ })).toBeVisible();
+  await expect(page.getByRole("table", { name: "How families use it" })).toBeVisible();
   await expect(page.getByText(/Not measured, so not included:.*Backups/)).toBeVisible();
   expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations.map((v) => v.id)).toEqual([]);
   await page.getByRole("link", { name: "See System health" }).click();

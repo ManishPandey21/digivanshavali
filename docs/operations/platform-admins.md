@@ -48,6 +48,8 @@ With the application's own URL the commands stop with "permission denied"; that 
 - **Overview** and **System health** say whether each part works, when it last did and why it failed in 24 hours. “Not
   measured” means nothing was recorded, for example just after Redis was emptied. Backups are always “Not measured”:
   rely on the server's alarm for them.
+- **Reach** (on Overview): accounts and sign-ins are live; family averages come from the daily `count-tables` job. Visitors stay
+  “Not counted” until `VSH_VISITOR_STATS_ENABLED=true`, which needs the conditions of ADR-0032 first.
 - **Activity** lists who opened the area, rows or an account, and who was given or lost the permission.
 - Row counts come from a daily job. To fill them at once: `python -m app.cli.maintenance count-tables`.
 - To close it for everyone, set the switch to `false` and restart the API.

@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2 } from "lucide-react";
-import { useDataTables, useSystemHealth } from "../../api/hooks/sysadmin";
+import { useDataTables, useReach, useSystemHealth } from "../../api/hooks/sysadmin";
 import { ListSkeleton, PageHeader } from "../../components/ui/feedback";
 import { AdminError } from "./AdminShell";
+import { FamilyUse, ReachTable } from "./reach";
 import { DataTable, StateIcon, useIssue, useMoment, useNumbers } from "./parts";
 
-const TOTALS = ["app_user", "tree", "person", "document", "render_usage"] as const;
+const TOTALS = ["tree", "person", "document", "render_usage"] as const;
 const link = "inline-flex min-h-11 items-center text-kumkum-800 underline underline-offset-3";
 
 function Problems() {
@@ -78,6 +79,25 @@ function Totals() {
   );
 }
 
+function ReachSections() {
+  const { t } = useTranslation();
+  const reach = useReach();
+  return (
+    <>
+      <section className="mt-8 max-w-4xl">
+        <h2 className="mb-3 font-display text-xl font-semibold">{t("sysadmin.reach.title")}</h2>
+        {reach.error ? <AdminError error={reach.error} /> : reach.data ? <ReachTable reach={reach.data} /> : <ListSkeleton rows={5} />}
+      </section>
+      {reach.data && (
+        <section className="mt-8 max-w-4xl">
+          <h2 className="mb-3 font-display text-xl font-semibold">{t("sysadmin.reach.families")}</h2>
+          <FamilyUse reach={reach.data} />
+        </section>
+      )}
+    </>
+  );
+}
+
 /** Is anything wrong, and how much is there? The first page of the area (ADR-0057). */
 export function OverviewPage() {
   const { t } = useTranslation();
@@ -88,7 +108,8 @@ export function OverviewPage() {
         <h2 className="mb-3 font-display text-xl font-semibold">{t("sysadmin.overview.problems")}</h2>
         <Problems />
       </section>
-      <section className="mt-8 max-w-3xl">
+      <ReachSections />
+      <section className="mt-8 max-w-4xl">
         <h2 className="mb-3 font-display text-xl font-semibold">{t("sysadmin.overview.totals")}</h2>
         <Totals />
       </section>
