@@ -83,6 +83,7 @@ const SettingsPage = lazy(() => import("./pages/tree/AdminPages").then((m) => ({
 const SourcesPage = lazy(() => import("./pages/tree/SourcesPage").then((m) => ({ default: m.SourcesPage })));
 const SupportPage = lazy(() => import("./pages/public/SupportPage").then((m) => ({ default: m.SupportPage })));
 const TermsPage = lazy(() => import("./pages/public/InfoPages").then((m) => ({ default: m.TermsPage })));
+const DisclaimerPage = lazy(() => import("./pages/public/InfoPages").then((m) => ({ default: m.DisclaimerPage })));
 const TimelinePage = lazy(() => import("./pages/tree/TimelinePage").then((m) => ({ default: m.TimelinePage })));
 const TraditionDetailPage = lazy(() => import("./pages/tree/TraditionsPage").then((m) => ({ default: m.TraditionDetailPage })));
 const TraditionsPage = lazy(() => import("./pages/tree/TraditionsPage").then((m) => ({ default: m.TraditionsPage })));
@@ -215,6 +216,7 @@ export default function App() {
         <Route path="/guides" element={<GuidesPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        <Route path="/disclaimer" element={<DisclaimerPage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/unsubscribe" element={<UnsubscribePage />} />

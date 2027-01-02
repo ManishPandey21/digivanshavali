@@ -169,6 +169,9 @@ export function PublicChrome({ children, landing = false }: { children: ReactNod
               <Link to="/terms" className={footLink}>
                 {t("site.terms.title")}
               </Link>
+              <Link to="/disclaimer" className={footLink}>
+                {t("site.legal.disclaimer.title")}
+              </Link>
               <Link to="/support" className={footLink}>
                 {t("landing.support.donateTitle")}
               </Link>

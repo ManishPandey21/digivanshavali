@@ -5037,7 +5037,6 @@
       "title": "Terms of use",
       "updated": "Last updated: 24 December 2026",
       "intro": "These terms are the agreement between you and Vanshavali. They are written to be read.",
-      "introNamed": "These terms are the agreement between you and {{operator}}, who runs Vanshavali. They are written to be read.",
       "sections": {
         "account": {
           "title": "Your account",
@@ -5070,6 +5069,54 @@
         "changes": {
           "title": "Changes and law",
           "body": "If we change these terms in a way that matters, we will tell you before the change applies. The laws of India apply to these terms."
+        }
+      }
+    },
+    "legal": {
+      "readIn": "हिन्दी में पढ़ें",
+      "contactTitle": "Questions and requests",
+      "contactBody": "For help with your account or tree, write to {{support}}. To ask for something about you to be corrected or removed, to withdraw consent, or to make a complaint, write to {{grievance}}.",
+      "alsoRead": "Also read",
+      "disclaimer": {
+        "title": "Disclaimer",
+        "updated": "Last updated: 2 January 2027",
+        "intro": "Vanshavali helps families record and keep their history. Please read what it is, and what it is not.",
+        "sections": {
+          "records": {
+            "title": "Family records are not legal proof",
+            "body": "Names, relationships, dates, addresses and documents are added by family members. Vanshavali does not check them against official records. A tree, chart, poster, book or film made here is not proof of parentage, marriage, adoption, caste, inheritance or ownership of land."
+          },
+          "jyotish": {
+            "title": "Jyotish, calendar and ritual dates",
+            "body": "Kundli, panchang, calendar conversions and ritual dates are cultural guidance. They depend on the birth details you enter and can be wrong. Confirm important dates with your family priest, and never use them to treat anyone unfairly."
+          },
+          "advice": {
+            "title": "Not professional advice",
+            "body": "Nothing on Vanshavali is legal, medical, financial or property advice. For an important decision, check reliable records and speak to a qualified adviser."
+          },
+          "accuracy": {
+            "title": "Mistakes happen",
+            "body": "We work to keep the service running and your records safe, but we cannot promise it is always available or free of errors. Download a copy of your tree from time to time, and tell us about anything wrong."
+          },
+          "links": {
+            "title": "Other websites",
+            "body": "Links such as Hora (Jyotish Kundli) open separate services. Nothing from your family tree is sent to them; what you type there is covered by their own terms."
+          },
+          "donations": {
+            "title": "Donations are voluntary",
+            "body": "A donation is paid on the payment provider's own page. It does not buy access to any family's records or change anyone's permissions."
+          }
+        }
+      },
+      "privacyShort": {
+        "title": "In short",
+        "points": {
+          "private": "Your family tree is private. Only the relatives you invite can see it, and only what their role allows.",
+          "living": "Living people and children get extra protection. Only records of people who have passed away can ever be made public, and only if the tree's owner chooses.",
+          "sell": "We do not sell your information, show advertisements or use outside tracking scripts, and we do not send your documents to outside AI services.",
+          "choices": "Sharing your phone, birth details, community details, photo and reminders are separate choices. You can change them or withdraw your consent in My account.",
+          "others": "Add details of relatives only with their permission. For a child, a parent or guardian must agree.",
+          "contact": "To correct or remove something about you, write to the email at the end of this page."
         }
       }
     }

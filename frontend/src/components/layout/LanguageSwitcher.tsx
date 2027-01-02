@@ -55,3 +55,21 @@ export function LanguageToggle({ className = "" }: { className?: string }) {
     </button>
   );
 }
+
+/** "हिन्दी में पढ़ें" / "Read in English" at the top of a page people read in full (terms, privacy). */
+export function ReadInOtherLanguage({ className = "" }: { className?: string }) {
+  const { t, i18n } = useTranslation();
+  const change = useChangeLanguage();
+  const other = SUPPORTED_LANGUAGES.find((l) => !i18n.language.startsWith(l.code))!;
+  return (
+    <button
+      type="button"
+      lang={other.code}
+      onClick={() => void change(other.code)}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-lg border border-kumkum-200 bg-white px-3 text-base font-semibold text-kumkum-800 hover:bg-kumkum-50 ${other.code === "hi" ? "font-indic-system" : ""} ${className}`}
+    >
+      <Languages className="size-4 shrink-0" aria-hidden />
+      {t("site.legal.readIn")}
+    </button>
+  );
+}
