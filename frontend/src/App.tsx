@@ -6,6 +6,7 @@ import { hasSessionHint, setUnauthenticatedHandler } from "./api/client";
 import { authKeys, useMe, useUpdateProfile } from "./api/hooks/auth";
 import { normalizeLanguage, storedLanguage } from "./i18n";
 import { BrandMark } from "./components/layout/BrandMark";
+import { FloatingDonate } from "./components/layout/FloatingDonate";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 import { ErrorAlert, PageSkeleton } from "./components/ui/feedback";
 import { noticePostponed } from "./lib/noticeLater";
@@ -22,6 +23,9 @@ const KeepsakePage = lazy(() => import("./pages/tree/KeepsakePage").then((m) => 
 const AcceptInvitePage = lazy(() => import("./pages/trees/TreesPages").then((m) => ({ default: m.AcceptInvitePage })));
 const AccountPage = lazy(() => import("./pages/AccountPage").then((m) => ({ default: m.AccountPage })));
 const AddPersonPage = lazy(() => import("./pages/tree/AddPersonPage").then((m) => ({ default: m.AddPersonPage })));
+const AdminShell = lazy(() => import("./pages/admin/AdminShell").then((m) => ({ default: m.AdminShell })));
+const DataTablesPage = lazy(() => import("./pages/admin/DataTablesPage").then((m) => ({ default: m.DataTablesPage })));
+const DataTablePage = lazy(() => import("./pages/admin/DataTablePage").then((m) => ({ default: m.DataTablePage })));
 const AppShell = lazy(() => import("./components/layout/AppShell").then((m) => ({ default: m.AppShell })));
 const AuditPage = lazy(() => import("./pages/tree/AdminPages").then((m) => ({ default: m.AuditPage })));
 const BranchDetailPage = lazy(() => import("./pages/tree/BranchesPages").then((m) => ({ default: m.BranchDetailPage })));
@@ -223,6 +227,11 @@ export default function App() {
             <Route path="/account" element={<AccountPage />} />
             <Route path="/consent" element={null} />
           </Route>
+          <Route path="/admin" element={<AdminShell />}>
+            <Route index element={<Navigate to="/admin/data" replace />} />
+            <Route path="data" element={<DataTablesPage />} />
+            <Route path="data/:table" element={<DataTablePage />} />
+          </Route>
           <Route path="/t/:treeId" element={<TreeLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="people" element={<PeoplePage />} />
@@ -275,6 +284,7 @@ export default function App() {
         <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Suspense>
+      <FloatingDonate />
     </ErrorBoundary>
   );
 }
