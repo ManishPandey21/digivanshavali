@@ -56,7 +56,7 @@ from app.models.notifications import (
     NotificationDelivery,
     NotificationPreference,
 )
-from app.models.platform import TableCount
+from app.models.platform import TableCount, UsageCount
 from app.models.privacy import (
     ConsentRecord,
     FamilyDataAttestation,
@@ -168,6 +168,7 @@ __all__ = [
     "TreeInvitation",
     "TreeMembership",
     "TreeVocabularyTerm",
+    "UsageCount",
     "User",
     "UserConsent",
     "UserNotification",

@@ -19,6 +19,7 @@ GROUPS = {
         "phone_code",
         "platform_capability_grant",
         "platform_table_count",
+        "platform_usage_count",
         "tree",
         "tree_membership",
         "tree_invitation",

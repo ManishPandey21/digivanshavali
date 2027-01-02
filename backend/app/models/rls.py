@@ -120,6 +120,7 @@ READ_ONLY_TABLES: tuple[str, ...] = (
     "panchang_day",
     "platform_capability_grant",
     "platform_table_count",
+    "platform_usage_count",
 )
 
 # (the array below must list READ_ONLY_TABLES; tests/test_geo.py checks that it does). No "%" in
@@ -135,13 +136,16 @@ BEGIN
     EXECUTE 'GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {role}';
     EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {role}';
     EXECUTE 'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {role}';
-    FOREACH t IN ARRAY ARRAY['geo_snapshot', 'geo_unit', 'geo_unit_alias', 'pincode_office', 'panchang_day', 'platform_capability_grant', 'platform_table_count'] LOOP
+    FOREACH t IN ARRAY ARRAY['geo_snapshot', 'geo_unit', 'geo_unit_alias', 'pincode_office', 'panchang_day', 'platform_capability_grant', 'platform_table_count', 'platform_usage_count'] LOOP
       IF to_regclass('public.' || t) IS NOT NULL THEN
         EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ' || quote_ident(t) || ' FROM {role}';
       END IF;
     END LOOP;
     IF to_regprocedure('public.platform_count_tables()') IS NOT NULL THEN
       EXECUTE 'GRANT EXECUTE ON FUNCTION public.platform_count_tables() TO {role}';
+    END IF;
+    IF to_regprocedure('public.platform_count_usage()') IS NOT NULL THEN
+      EXECUTE 'GRANT EXECUTE ON FUNCTION public.platform_count_usage() TO {role}';
     END IF;
   END IF;
 END

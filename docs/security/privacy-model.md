@@ -398,12 +398,15 @@ Deleted-connection recovery metadata contains provenance and child edge IDs and 
 - **Session data.** `user_session` records when the session was opened with TOTP and when the last
   step-up happened. Both are timestamps only, deleted with the session.
 
-## System administration area (ADR-0057; steps 1 and 2 built, off by default)
+## System administration area (ADR-0057; steps 1 to 3 built, off by default)
 - Administrators see the structure of every table and platform-wide counts, never a family's rows.
 - Account rows are masked and carry no account id. One account opens only after its full email address is typed. It
   shows how the person can sign in, last seen day, consent, and the number of families joined, never their name or which families. Sign-in secrets are never shown.
 - Looking at rows or an account is recorded, without the values or the address typed. The Activity screen shows these
   entries, and grants of the permission; never an entry of a family, a network address or an account id.
+- Reach (Overview) gives totals of accounts, sign-ins and visitors, and averages over all families from 10 families on. No
+  figure is about one family or one person, and nothing extra is recorded about anyone. `platform_usage_count` holds sums only.
+- System health counts failures by part and fixed reason for a day. It holds no person, family, address or file name.
 - Before the area is switched on, the privacy page must say that administrators can see account status. That wording needs
   legal review with the consent texts.
 
@@ -484,7 +487,7 @@ Profile contacts never establish verified account contact or messaging consent.
 - **Visitor measurement is opt-in at deployment** ([ADR-0032](../architecture/adr/0032-landing-visitor-measurement-cookie.md); activation needs a public bilingual notice and counsel on Q20) (`VSH_VISITOR_STATS_ENABLED=false` by default) and
   must not be switched on before the visitor privacy notice is reviewed. When on, a random signed
   first-party HttpOnly cookie (90 days, path `/api/v1/public`) identifies the browser; only its HMAC
-  digest reaches Redis HyperLogLog buckets that expire after 35 days. IP addresses are used only as a
+  digest reaches Redis HyperLogLog buckets that expire after 35 days. One running total (a number) remains. IP addresses are used only as a
   short-lived (one-hour) rate-limit key against cookie-less inflation, never stored with the digest.
   User agents, accounts and family data are not used.
 - **Browser privacy signals are honoured:** a request with `Sec-GPC: 1` or `DNT: 1` is never counted

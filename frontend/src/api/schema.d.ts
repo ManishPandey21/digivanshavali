@@ -5697,6 +5697,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/system/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System Health
+         * @description Each part of the system: does it work, when last, what waits and why it failed in 24 hours.
+         */
+        get: operations["system_health_api_v1_admin_system_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/system/reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System Reach
+         * @description Visitors, new accounts, how often people come back, and averages over all families.
+         */
+        get: operations["system_reach_api_v1_admin_system_reach_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -8696,6 +8736,18 @@ export interface components {
          * @enum {string}
          */
         EvidenceStatus: "USER_ASSERTION" | "FAMILY_RECOLLECTION" | "SOURCED" | "CORROBORATED" | "DISPUTED" | "SUPERSEDED" | "DISPROVEN";
+        /** FailureOut */
+        FailureOut: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "server_error" | "job" | "address_refused" | "message_refused" | "login_refused" | "busy" | "unreachable" | "not_queued" | "render_timeout" | "worker_lost" | "queue_unavailable" | "import_failed" | "export_failed" | "file_failed" | "other";
+            /** Task */
+            task: string | null;
+            /** Count */
+            count: number;
+        };
         /** FamilyAddressCreateIn */
         FamilyAddressCreateIn: {
             /** Label */
@@ -8973,6 +9025,22 @@ export interface components {
              * @enum {string}
              */
             state: "own" | "recorded" | "given" | "waiting" | "asked" | "missing";
+        };
+        /**
+         * FamilyUseOut
+         * @description Averages over all families, never about one. None below 10 families.
+         */
+        FamilyUseOut: {
+            /** People */
+            people: number | null;
+            /** Members */
+            members: number | null;
+            /** Active Members */
+            active_members: number | null;
+            /** Shared Percent */
+            shared_percent: number | null;
+            /** Visited Percent */
+            visited_percent: number | null;
         };
         /** FeedIn */
         FeedIn: {
@@ -9472,6 +9540,16 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HealthOut */
+        HealthOut: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Parts */
+            parts: components["schemas"]["PartOut"][];
         };
         /**
          * HeritageAttribute
@@ -11480,6 +11558,31 @@ export interface components {
             /** Parent Parcel Id */
             parent_parcel_id?: string | null;
         };
+        /** PartOut */
+        PartOut: {
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "web" | "jobs" | "films" | "email" | "sms" | "whatsapp" | "files" | "storage" | "backups";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "problem" | "attention" | "ok" | "not_measured" | "off";
+            /** Issue */
+            issue: ("unreachable" | "no_worker" | "failing" | "waiting" | "some_failed") | null;
+            /** Last Success */
+            last_success: string | null;
+            /** Waiting */
+            waiting: number | null;
+            /** Waiting Since */
+            waiting_since: string | null;
+            /** Failed */
+            failed: number | null;
+            /** Failures */
+            failures: components["schemas"]["FailureOut"][];
+        };
         /** ParticipantIn */
         ParticipantIn: {
             /**
@@ -13130,6 +13233,21 @@ export interface components {
              */
             about_recipient?: boolean;
         };
+        /** ReachOut */
+        ReachOut: {
+            /** Visitors Counted */
+            visitors_counted: boolean;
+            visitors: components["schemas"]["SpanOut"];
+            new_accounts: components["schemas"]["SpanOut"];
+            active_accounts: components["schemas"]["SpanOut"];
+            returning_accounts: components["schemas"]["SpanOut"];
+            sign_ins: components["schemas"]["SpanOut"];
+            /** Days Per Person */
+            days_per_person: number | null;
+            families: components["schemas"]["FamilyUseOut"];
+            /** Families Counted On */
+            families_counted_on: string | null;
+        };
         /** RecentPhoto */
         RecentPhoto: {
             /**
@@ -14613,6 +14731,18 @@ export interface components {
             notes?: string | null;
             tradition?: components["schemas"]["TraditionIn"] | null;
             privacy_level?: components["schemas"]["PrivacyLevel"] | null;
+        };
+        /**
+         * SpanOut
+         * @description One figure over three spans; None where it is not known.
+         */
+        SpanOut: {
+            /** Total */
+            total: number | null;
+            /** Month */
+            month: number | null;
+            /** Week */
+            week: number | null;
         };
         /** StagedPersonPreview */
         StagedPersonPreview: {
@@ -29002,6 +29132,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    system_health_api_v1_admin_system_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+        };
+    };
+    system_reach_api_v1_admin_system_reach_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReachOut"];
                 };
             };
         };

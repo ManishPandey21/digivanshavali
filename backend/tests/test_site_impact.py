@@ -29,12 +29,17 @@ def test_public_impact_counts_active_trees_without_names(client, owner):
 class FakeRedis:
     def __init__(self):
         self.days = {}
+        self.numbers = {}
 
     def pipeline(self):
         return self
 
     def pfadd(self, key, value):
         self.days.setdefault(key, set()).add(value)
+        return self
+
+    def incr(self, key):
+        self.numbers[key] = self.numbers.get(key, 0) + 1
         return self
 
     def expire(self, key, seconds):
@@ -136,3 +141,10 @@ def test_disabled_measurement_sets_no_cookie(client):
     answer = client.get("/public/site-impact")
     assert answer.json()["unique_visitors_30d"] is None
     assert "set-cookie" not in answer.headers
+
+
+def test_the_running_total_counts_a_browser_once(client, make_client, visitor_stats):
+    client.get("/public/site-impact")
+    client.get("/public/site-impact")  # the same browser again
+    make_client().get("/public/site-impact")
+    assert visitor_stats.numbers == {"vsh:impact:total": 2}

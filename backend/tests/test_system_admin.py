@@ -9,15 +9,20 @@ from __future__ import annotations
 import ast
 import datetime as dt
 import json
+import smtplib
+import time
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+import redis
+from fastapi.testclient import TestClient
 from sqlalchemy import select, text, update
 
 from app.cli import maintenance
-from app.core import audit
+from app.core import audit, events, mailer
 from app.core.config import get_settings
 from app.core.db import get_engine
 from app.main import create_app
@@ -27,12 +32,16 @@ from app.models import (
     ExternalIdentity,
     PlatformCapability,
     TableCount,
+    UsageCount,
     User,
     UserSession,
 )
+from app.models.enums import NotificationChannel
 from app.models.rls import READ_ONLY_TABLES, RLS_TABLES
+from app.modules.notifications import channels
 from app.modules.platform import service as grants
-from app.modules.sysadmin import catalogue
+from app.modules.render import films
+from app.modules.sysadmin import catalogue, health
 from app.modules.sysadmin.catalogue import Group, Show
 from tests.conftest import ApiClient, owner_session
 from tests.test_platform_capability import ALLOWED_APP_MODULES, _email, enrol_mfa, sign_in
@@ -75,6 +84,8 @@ def every_url() -> list[str]:
         f"{P}/tables/person",
         f"{P}/tables/geo_unit/rows",
         f"{P}/activity",
+        f"{P}/health",
+        f"{P}/reach",
     ]
 
 
@@ -259,18 +270,22 @@ def test_the_daily_count_sees_every_family_but_returns_no_row(tree: dict[str, An
         assert "platform_table_count" in READ_ONLY_TABLES
         with pytest.raises(Exception, match="permission denied"):
             c.execute(text("UPDATE platform_table_count SET row_count = 1"))
+    with get_engine().connect() as c, pytest.raises(Exception, match="permission denied"):
+        c.execute(text("UPDATE platform_usage_count SET amount = 1"))
 
 
-def test_the_count_function_is_not_open_to_everyone() -> None:
+@pytest.mark.parametrize("name", ["platform_count_tables", "platform_count_usage"])
+def test_the_count_function_is_not_open_to_everyone(name: str) -> None:
     with owner_session() as db:
         config, definer, public = db.execute(
             text(
                 "SELECT proconfig, prosecdef, has_function_privilege('public', oid, 'execute') FROM pg_proc "
-                "WHERE proname = 'platform_count_tables'"
-            )
+                "WHERE proname = :name"
+            ),
+            {"name": name},
         ).one()
         assert definer and public is False and config == ["search_path=pg_catalog, pg_temp"]
-        args = db.scalar(text("SELECT pronargs FROM pg_proc WHERE proname = 'platform_count_tables'"))
+        args = db.scalar(text("SELECT pronargs FROM pg_proc WHERE proname = :n"), {"n": name})
         assert args == 0
 
 
@@ -560,6 +575,336 @@ def test_activity_is_filtered_by_person_and_period_and_paged(area_on: None, make
     first = c.get(url, params={"days": 90, "limit": 2}).json()
     rest = c.get(url, params={"days": 90, "limit": 2, "cursor": first["next_cursor"]}).json()
     assert len(first["items"]) == 2 and len(rest["items"]) == 2 and rest["next_cursor"] is None
+
+
+# ------------------------------------------------------------------ system health
+@pytest.fixture
+def fresh() -> Iterator[None]:
+    events.reset_local()
+    yield
+    events.reset_local()
+
+
+def parts(c: ApiClient) -> dict[str, dict[str, Any]]:
+    r = c.get(f"{P}/health")
+    assert r.status_code == 200, r.text
+    return {p["part"]: p for p in r.json()["parts"]}
+
+
+def test_a_part_that_reported_nothing_is_never_called_working(
+    area_on: None, make_client: Any, fresh: None
+) -> None:
+    c = admin(make_client)
+    events.reset_local()  # the sign-up above sent an email
+    got = parts(c)
+    assert {k: v["state"] for k, v in got.items()} == {
+        "web": "ok",
+        "jobs": "not_measured",
+        "films": "off",
+        "email": "not_measured",
+        "sms": "off",
+        "whatsapp": "off",
+        "files": "not_measured",
+        "storage": "not_measured",
+        "backups": "not_measured",
+    }
+    assert got["backups"]["failed"] is None and got["email"]["failed"] == 0
+
+
+def test_failures_are_counted_by_reason_and_problems_come_first(
+    area_on: None, make_client: Any, fresh: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c = admin(make_client)
+    clock = [dt.datetime.now(dt.UTC).timestamp() - 30 * 3600]
+    monkeypatch.setattr(events.time, "time", lambda: clock[0])
+    events.reset_local()
+    events.outcome("email", "busy")  # 30 hours ago: no longer counted
+    clock[0] += 29 * 3600
+    for reason in ("address_refused", "address_refused", "busy"):
+        events.outcome("email", reason)
+    events.outcome("storage", "file_failed")
+    events.outcome("jobs", "job:app.modules.documents.processing.process_document")
+    events.outcome("jobs", "job:Ramdhari Sharma <ram@example.com>")  # nothing unknown is repeated
+    clock[0] += 60
+    events.outcome("storage")
+    r = c.get(f"{P}/health")
+    got = parts(c)
+    assert (got["email"]["state"], got["email"]["issue"], got["email"]["failed"]) == ("problem", "failing", 3)
+    assert got["email"]["failures"] == [
+        {"reason": "address_refused", "task": None, "count": 2},
+        {"reason": "busy", "task": None, "count": 1},
+    ]
+    assert (got["storage"]["state"], got["storage"]["issue"]) == ("attention", "some_failed")
+    assert {(f["reason"], f["task"]) for f in got["jobs"]["failures"]} == {
+        ("job", "documents.process_document"),
+        ("job", None),
+    }
+    assert "Ramdhari" not in r.text and "ram@" not in r.text
+    states = [p["state"] for p in r.json()["parts"]]
+    assert states == sorted(states, key=health.ORDER.index) and states[0] == "problem"
+
+
+def test_one_wrong_address_does_not_make_email_a_problem(
+    area_on: None, make_client: Any, fresh: None
+) -> None:
+    c = admin(make_client)
+    events.reset_local()
+    events.outcome("email")
+    events.outcome("email", "address_refused")
+    got = parts(c)["email"]
+    assert (got["state"], got["issue"], got["failed"]) == ("attention", "some_failed", 1)
+
+
+def test_the_queues_tell_of_a_missing_worker_and_a_long_wait(
+    area_on: None, make_client: Any, fresh: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c = admin(make_client)
+    s = get_settings()
+    now = dt.datetime.now(dt.UTC)
+    monkeypatch.setattr(s, "render_backend", "stub")
+    monkeypatch.setattr(events, "_client", lambda: None)
+    queues: dict[str, Any] = {
+        s.job_queue_name: health.QueueState(2, now - dt.timedelta(minutes=1), 0),
+        s.render_queue_name: health.QueueState(1, now - dt.timedelta(hours=3), 1),
+    }
+    monkeypatch.setattr(health, "read_queue", lambda name: queues[name])
+    monkeypatch.setattr(s, "job_mode", "rq")
+    got = parts(c)
+    assert (got["jobs"]["state"], got["jobs"]["issue"], got["jobs"]["waiting"]) == ("problem", "no_worker", 2)
+    assert (got["films"]["state"], got["films"]["issue"]) == ("attention", "waiting")
+    queues[s.job_queue_name] = health.QueueState(0, None, 1)
+    queues[s.render_queue_name] = None
+    got = parts(c)
+    assert (got["jobs"]["state"], got["films"]["issue"]) == ("ok", "unreachable")
+
+
+def test_an_unreadable_record_is_not_taken_for_good_news(
+    area_on: None, make_client: Any, fresh: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c = admin(make_client)
+    monkeypatch.setattr(events, "outcomes", lambda: None)
+    got = parts(c)
+    assert got["web"]["state"] == "ok"
+    assert (got["email"]["state"], got["email"]["failed"]) == ("not_measured", None)
+
+
+def test_the_record_is_shared_through_redis(monkeypatch: pytest.MonkeyPatch, fresh: None) -> None:
+    conn = redis.Redis.from_url(get_settings().redis_url, socket_timeout=1)
+    try:
+        conn.ping()
+    except redis.RedisError:
+        pytest.skip("Redis is not running")
+    prefix = f"test:{uuid.uuid4()}:"
+    monkeypatch.setattr(events, "_LAST_KEY", prefix + "last")
+    monkeypatch.setattr(events, "_HOUR_KEY", prefix + "hour:")
+    monkeypatch.setattr(events, "_client", lambda: conn)
+    try:
+        events.outcome("email")
+        events.outcome("email", "busy")
+        events.outcome("email", "busy")
+        known = events.outcomes()
+        assert known is not None and known["email"].failed == {"busy": 2}
+        assert (known["email"].last_failed or 0) >= (known["email"].last_ok or 0) > 0
+        hours = list(conn.scan_iter(prefix + "hour:*"))
+        assert hours and all(0 < conn.ttl(h) <= 26 * 3600 for h in hours)
+    finally:
+        for key in conn.scan_iter(prefix + "*"):
+            conn.delete(key)
+
+
+def test_mail_and_message_failures_get_a_fixed_reason_and_never_the_reply(
+    fresh: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    to = "ram@example.com"
+    refused = smtplib.SMTPRecipientsRefused({to: (550, b"no such user ram@example.com")})
+    later = smtplib.SMTPRecipientsRefused({to: (451, b"try later")})
+    cases: list[tuple[Exception, str]] = [
+        (refused, "address_refused"),
+        (later, "busy"),
+        (smtplib.SMTPAuthenticationError(535, b"bad"), "login_refused"),
+        (smtplib.SMTPDataError(554, b"spam"), "message_refused"),
+        (smtplib.SMTPServerDisconnected("gone"), "unreachable"),
+        (TimeoutError(), "unreachable"),
+        (RuntimeError(), "other"),
+    ]
+    assert [mailer.failure_reason(e) for e, _ in cases] == [r for _, r in cases]
+
+    def fail(_: Any) -> None:
+        raise refused
+
+    monkeypatch.setattr(get_settings(), "mail_backend", "smtp")
+    monkeypatch.setattr(mailer, "_deliver_smtp", fail)
+    mailer.send(to, "Hello", "text", "<p>text</p>")
+    known = events.outcomes()
+    assert known is not None and known["email"].failed == {"address_refused": 1}
+    assert "jobs" not in known  # an email that failed is not counted as a failed task too
+
+    codes_ = {c: channels.failure_reason(c) for c in ("http_429", "http_503", "http_401", "http_400", "x")}
+    assert list(codes_.values()) == ["busy", "busy", "login_refused", "message_refused", "other"]
+    monkeypatch.setattr(get_settings(), "sms_backend", "mock")
+    monkeypatch.setenv("VSH_NOTIFICATION_MOCK_FAIL", "sms")
+    with pytest.raises(channels.ProviderError):
+        channels.provider_for(NotificationChannel.SMS).send(
+            channels.OutboundMessage(
+                channel=NotificationChannel.SMS, to="+910000000000", subject="", text="x"
+            )
+        )
+    known = events.outcomes()
+    assert known is not None and known["sms"].failed == {"other": 1}
+
+
+def test_an_unhandled_error_is_counted_for_the_website(fresh: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(_: Any) -> Any:
+        raise RuntimeError("Ramdhari")
+
+    monkeypatch.setattr("app.main.readiness", broken)
+    client = TestClient(create_app(), raise_server_exceptions=False)
+    assert client.get("/api/v1/health/ready").status_code == 500
+    for _ in range(50):  # written outside the event loop
+        known = events.outcomes() or {}
+        if "web" in known:
+            break
+        time.sleep(0.02)
+    assert known["web"].failed == {"server_error": 1}
+
+
+def test_work_done_for_families_reports_on_itself(
+    fresh: None, owner: ApiClient, tree: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events.reset_local()
+    url = f"/trees/{tree['id']}/exports/gedcom"
+    assert owner.get(url).status_code < 300
+    known = events.outcomes()
+    assert known is not None and known["files"].last_ok and not known["files"].failed
+    films.record_failure("worker_lost")
+    films.record_failure("Error:/tmp/ramdhari.png")  # whatever the renderer printed last
+    films.record_failure("content_changed")  # the family changed it: not a fault
+    known = events.outcomes()
+    assert known is not None and known["films"].failed == {"worker_lost": 1, "other": 1}
+
+
+# ------------------------------------------------------------------ reach
+@pytest.fixture
+def usage(client: Any) -> Iterator[Any]:
+    """Set the daily usage sums of a day, as the counting function would."""
+
+    def put(day: dt.date, **amounts: int) -> None:
+        with owner_session() as db:
+            for measure, amount in amounts.items():
+                db.merge(UsageCount(day=day, measure=measure, amount=amount))
+            db.commit()
+
+    yield put
+    with owner_session() as db:
+        db.execute(text("DELETE FROM platform_usage_count"))
+        db.commit()
+
+
+def reach_of(c: ApiClient) -> dict[str, Any]:
+    r = c.get(f"{P}/reach")
+    assert r.status_code == 200, r.text
+    return dict(r.json())
+
+
+def test_new_and_returning_accounts_are_counted_by_week_and_month(area_on: None, make_client: Any) -> None:
+    c = admin(make_client)
+    before = reach_of(c)
+    now = dt.datetime.now(dt.UTC)
+    ages = {"a": (3, 1), "b": (20, 10), "c": (200, 2), "d": (200, 100)}  # days: opened, last seen
+    for key, (opened, seen) in ages.items():
+        email = _email()
+        make_client().register(name=key, email=email)
+        with owner_session() as db:
+            user = db.scalars(select(User).where(User.email == email)).one()
+            user.created_at = now - dt.timedelta(days=opened)
+            db.execute(
+                update(UserSession)
+                .where(UserSession.user_id == user.id)
+                .values(created_at=now - dt.timedelta(days=seen), last_seen_at=now - dt.timedelta(days=seen))
+            )
+            db.commit()
+    after = reach_of(c)
+
+    def grown(figure: str) -> list[int | None]:
+        spans = ("total", "month", "week")
+        return [None if after[figure][s] is None else after[figure][s] - before[figure][s] for s in spans]
+
+    assert grown("new_accounts") == [4, 2, 1]
+    assert grown("active_accounts") == [None, 3, 2]
+    assert grown("returning_accounts") == [None, 1, 1]
+    month, week = grown("sign_ins")[1:]
+    assert month is not None and week is not None and month > week > 0
+
+
+def test_family_averages_are_given_only_for_enough_families(
+    area_on: None, make_client: Any, usage: Any
+) -> None:
+    c = admin(make_client)
+    today = dt.datetime.now(dt.UTC).date()
+    sums = {"people": 120, "members": 30, "active_members": 15, "shared_families": 5, "visited_families": 8}
+    usage(today, families=9, **sums)
+    assert set(reach_of(c)["families"].values()) == {None}
+    usage(today, families=10, **sums)
+    got = reach_of(c)
+    assert got["families"] == {
+        "people": 12.0,
+        "members": 3.0,
+        "active_members": 1.5,
+        "shared_percent": 50,
+        "visited_percent": 80,
+    }
+    assert got["families_counted_on"] == today.isoformat()
+
+
+def test_days_per_person_waits_for_a_whole_month(area_on: None, make_client: Any, usage: Any) -> None:
+    c = admin(make_client)
+    today = dt.datetime.now(dt.UTC).date()
+    for i in range(29):
+        usage(today - dt.timedelta(days=i), accounts_in_a_day=10)
+    assert reach_of(c)["days_per_person"] is None
+    usage(today - dt.timedelta(days=29), accounts_in_a_day=10)
+    got = reach_of(c)
+    assert got["days_per_person"] == round(300 / got["active_accounts"]["month"], 1)
+
+
+def test_the_daily_count_sums_up_families_without_naming_one(
+    area_on: None, owner: ApiClient, tree: dict[str, Any], usage: Any
+) -> None:
+    def counted() -> dict[str, int]:
+        maintenance.main(["count-tables"])
+        with owner_session() as db:
+            rows = db.scalars(select(UsageCount)).all()
+            assert {type(r.amount) for r in rows} == {int}
+            return {r.measure: r.amount for r in rows}
+
+    first = counted()  # a family without people does not count
+    for given in ("Ram", "Sita"):
+        r = owner.post(f"/trees/{tree['id']}/people", json={"names": [{"given_name": given}]})
+        assert r.status_code == 201, r.text
+    then = counted()
+    grown = {k: then[k] - first[k] for k in then}
+    assert grown == {
+        "families": 1,
+        "people": 2,
+        "members": 1,
+        "active_members": 1,
+        "shared_families": 0,
+        "visited_families": 1,
+        "accounts_in_a_day": 0,
+    }
+
+
+def test_visitors_are_read_as_totals_and_never_as_a_false_zero(
+    area_on: None, make_client: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    c = admin(make_client)
+    got = reach_of(c)
+    assert got["visitors_counted"] is False
+    assert got["visitors"] == {"total": None, "month": None, "week": None}
+    monkeypatch.setattr(get_settings(), "visitor_stats_enabled", True)
+    monkeypatch.setattr(get_settings(), "redis_url", "redis://127.0.0.1:1/0")
+    got = reach_of(c)
+    assert got["visitors_counted"] is True and got["visitors"]["month"] is None
 
 
 # ------------------------------------------------------------------ boundaries

@@ -164,6 +164,7 @@ def create_job(ctx: TreeContext, body: RenderJobIn) -> RenderJob:
         job.status, job.error_code, job.finished_at = RenderStatus.FAILED, "queue_unavailable", _now()
         films.purge_payload(job)
         ctx.db.commit()
+        films.record_failure("queue_unavailable")
         raise ApiError(
             "Exports cannot be made right now. Try again later.", code="render_unavailable", status_code=503
         ) from exc
@@ -305,6 +306,7 @@ class _Watch:
             job.finished_at = _now()
             films.purge_payload(job)
             db.commit()
+        films.record_failure(code)
         return RenderStatus.FAILED.value
 
     def publish(self, result: RenderResult) -> str:
@@ -325,6 +327,7 @@ class _Watch:
             job.expires_at = films.expiry(job.quality, job.finished_at)
             films.purge_payload(job)
             db.commit()
+        events.outcome("films")
         return RenderStatus.SUCCEEDED.value
 
 

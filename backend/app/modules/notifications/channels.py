@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+from app.core import events
 from app.core.config import get_settings
 from app.models.enums import NotificationChannel
 
@@ -234,10 +235,42 @@ def channel_available(channel: NotificationChannel) -> bool:
     return True
 
 
+class _Recorded:
+    """An SMS or WhatsApp provider whose successes and failures the System health screen can count."""
+
+    def __init__(self, channel: NotificationChannel, provider: ChannelProvider) -> None:
+        self.part: events.Part = "sms" if channel == NotificationChannel.SMS else "whatsapp"
+        self.provider, self.name = provider, provider.name
+
+    def send(self, msg: OutboundMessage) -> SendResult:
+        try:
+            result = self.provider.send(msg)
+        except ProviderError as exc:
+            events.outcome(self.part, failure_reason(exc.code))
+            raise
+        events.outcome(self.part)
+        return result
+
+
+def failure_reason(code: str) -> str:
+    """One of the fixed names the System health screen can explain."""
+    if code == "provider_unreachable":
+        return "unreachable"
+    if code in ("http_401", "http_403"):
+        return "login_refused"
+    if code == "http_429" or code.startswith("http_5"):
+        return "busy"
+    return "message_refused" if code.startswith("http_4") else "other"
+
+
 def provider_for(channel: NotificationChannel) -> ChannelProvider:
-    s = get_settings()
     if channel == NotificationChannel.EMAIL:
         return EmailProvider()
+    return _Recorded(channel, _message_provider(channel))
+
+
+def _message_provider(channel: NotificationChannel) -> ChannelProvider:
+    s = get_settings()
     backend = s.sms_backend if channel == NotificationChannel.SMS else s.whatsapp_backend
     if backend == "disabled":
         raise ProviderError("channel_disabled", retryable=False)

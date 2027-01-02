@@ -17,10 +17,12 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from app.core import events
 from app.core.config import get_settings
 
 _MAGIC = b"VSHE1"  # format marker + version
 _NONCE_LEN = 12
+SEEN_EVERY_S = 60  # files are read all the time: "it worked" is written once a minute at most
 
 
 class StorageError(Exception):
@@ -85,9 +87,12 @@ class ObjectStore(ABC):
         if self.exists(key):
             raise ObjectExists(key)
         self._put(key, encrypt(data, key_id, aad=key))
+        events.outcome("storage", every=SEEN_EVERY_S)
 
     def get(self, key: str) -> bytes:
-        return decrypt(self._get(key), aad=key)
+        data = decrypt(self._get(key), aad=key)
+        events.outcome("storage", every=SEEN_EVERY_S)
+        return data
 
 
 class LocalObjectStore(ObjectStore):
